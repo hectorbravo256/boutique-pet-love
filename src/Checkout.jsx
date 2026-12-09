@@ -72,6 +72,7 @@ export default function Checkout({
   handleMercadoPago,
   quoteStatus,
   stockAction,
+  openSandbox,
   newTestOrder,
   resetDraft,
   aplicaEnvio,
@@ -966,6 +967,7 @@ window.innerWidth >= 768
 
 <div className="mt-4 text-sm text-gray-500 space-y-1">
   <p>🔒 Pago protegido SSL</p>
+  {new URLSearchParams(window.location.search).has('mp_test_return') && <p role="status">Retorno de Sandbox TEST: el resultado aún no está verificado. No se ha confirmado ningún pago ni descontado stock por Mercado Pago.</p>}
   <p>🚚 Envíos a todo Chile</p>
 </div>
 
@@ -1023,7 +1025,7 @@ if (stock === undefined) {
   "🧪 TEST: crear pedido simulado (sin pago)"
 )}
         </button>
-        {quoteStatus && <div role="status" className="mt-3 p-3 rounded border">{quoteStatus.error ? `TEST: ${quoteStatus.error}` : <><p>TEST: pedido simulado registrado. Pagos y ventas reales deshabilitados.</p><p>Total {quoteStatus.data.total.toLocaleString('es-CL')} CLP</p><p>ID de operación: {quoteStatus.data.operation_id}</p><p>ID de pedido TEST: {quoteStatus.order.order_id}</p><p>Estado de inventario TEST: {({reserved:'Reservado (pendiente de pago)',paid_test:'Pago simulado confirmado — stock consumido',cancelled:'Cancelado — stock liberado',expired:'Vencido — stock liberado'})[quoteStatus.order.stock_state]}</p>{quoteStatus.order.stock_state==='reserved' && <p>Reserva hasta: {new Date(quoteStatus.order.expires_at).toLocaleString('es-CL',{timeZone:'America/Santiago'})}</p>}{quoteStatus.actionError && <p role="alert">{quoteStatus.actionError}</p>}<div className="flex flex-wrap gap-2 mt-3"><button type="button" className="border rounded p-2" onClick={()=>stockAction('status')}>Consultar reserva TEST</button>{['reserved','paid_test'].includes(quoteStatus.order.stock_state)&&<button type="button" className="bg-green-600 text-white rounded p-2" onClick={()=>stockAction('confirm')}>Confirmar pago SIMULADO</button>}{['reserved','cancelled'].includes(quoteStatus.order.stock_state)&&<button type="button" className="border rounded p-2" onClick={()=>stockAction('cancel')}>Cancelar reserva TEST</button>}{['cancelled','expired','paid_test'].includes(quoteStatus.order.stock_state)&&<button type="button" className="border rounded p-2" onClick={newTestOrder}>Nuevo pedido TEST</button>}</div><p>{quoteStatus.order.replayed ? 'Reintento detectado: resultado guardado sin duplicar.' : 'Primer registro de este pedido.'}</p></>}</div>}
+        {quoteStatus && <div role="status" className="mt-3 p-3 rounded border">{quoteStatus.error ? `TEST: ${quoteStatus.error}` : <><p>TEST: pedido simulado registrado. Pagos y ventas reales deshabilitados.</p><p>Total {quoteStatus.data.total.toLocaleString('es-CL')} CLP</p><p>ID de operación: {quoteStatus.data.operation_id}</p><p>ID de pedido TEST: {quoteStatus.order.order_id}</p><p>Estado de inventario TEST: {({reserved:'Reservado (pendiente de pago)',paid_test:'Pago simulado confirmado — stock consumido',cancelled:'Cancelado — stock liberado',expired:'Vencido — stock liberado'})[quoteStatus.order.stock_state]}</p>{quoteStatus.order.stock_state==='reserved' && <p>Reserva hasta: {new Date(quoteStatus.order.expires_at).toLocaleString('es-CL',{timeZone:'America/Santiago'})}</p>}{quoteStatus.actionError && <p role="alert">{quoteStatus.actionError}</p>}<div className="flex flex-wrap gap-2 mt-3"><button type="button" className="border rounded p-2" onClick={()=>stockAction('status')}>Consultar reserva TEST</button>{['reserved','paid_test'].includes(quoteStatus.order.stock_state)&&<button type="button" className="bg-green-600 text-white rounded p-2" onClick={()=>stockAction('confirm')}>Confirmar pago SIMULADO</button>}{['reserved','cancelled'].includes(quoteStatus.order.stock_state)&&<button type="button" className="border rounded p-2" onClick={()=>stockAction('cancel')}>Cancelar reserva TEST</button>}{['cancelled','expired','paid_test'].includes(quoteStatus.order.stock_state)&&<button type="button" className="border rounded p-2" onClick={newTestOrder}>Nuevo pedido TEST</button>}</div>{quoteStatus.order.stock_state==='reserved' && <div className="mt-3 border rounded p-3"><p>Mercado Pago Sandbox — solo pruebas, sin cargos reales.</p><button type="button" className="border rounded p-2" onClick={openSandbox}>Preparar pago Sandbox TEST</button>{quoteStatus.mpPreference && <p><a className="underline text-blue-700" href={quoteStatus.mpPreference.sandbox_url}>Abrir Mercado Pago Sandbox (solo comprador de prueba)</a></p>}</div>}<p>{quoteStatus.order.replayed ? 'Reintento detectado: resultado guardado sin duplicar.' : 'Primer registro de este pedido.'}</p></>}</div>}
         <button type="button" onClick={resetDraft} className="mt-3 text-sm underline">Borrar datos del checkout</button>
       </div>
     </div>

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createHandler} from '../netlify/test-functions/create-test-mp-preference.mjs';
+const site={site:{id:'f40e0ed1-16cb-4f7d-a228-5c60cd8bf8c8'}};
+const order='12345678-1234-1234-1234-123456789abc', scope='0123456789abcdef'.repeat(4);
+const req=()=>new Request('https://boutique-pet-love-test.netlify.app/.netlify/functions/create-test-mp-preference',{method:'POST',headers:{'X-Test-Guest-Scope':scope},body:JSON.stringify({order_id:order})});
+const env={MP_TEST_ENABLED:'true',MP_TEST_ACCESS_TOKEN:'mock',MP_TEST_SELLER_ID:'42',BPL_TEST_SUPABASE_SERVICE_ROLE_KEY:'mock'};
+const fail=()=>{throw Error('unexpected network');};
+assert.equal((await createHandler(fail,{})(req(),site)).status,503);
+assert.equal((await createHandler(fail,env)(req(),{})).status,403);
+assert.equal((await createHandler(async()=>Response.json({id:42,site_id:'MLC',tags:[]}),env)(req(),site)).status,403);
+let calls=[],ready=false;
+const sandbox='https://sandbox.mercadopago.cl/checkout/v1/redirect?pref_id=mock-id';
+const mock=async(url,opts)=>{calls.push(url);if(url.endsWith('/users/me'))return Response.json({id:42,site_id:'MLC',tags:['test_user']});if(url.endsWith('_claim'))return Response.json({state:ready?'ready':'creating',claimed:!ready,total:6392,expires_at:new Date(Date.now()+600000).toISOString(),preference_id:'mock-id',sandbox_url:sandbox});if(url.endsWith('/checkout/preferences')){let p=JSON.parse(opts.body);assert.equal(p.items[0].unit_price,6392);assert.equal(p.external_reference,order);assert.equal(p.payer,undefined);return Response.json({id:'mock-id',collector_id:42,external_reference:order,sandbox_init_point:sandbox});}if(url.endsWith('_finish')){ready=true;return Response.json(true);}throw Error('unexpected');};
+const handler=createHandler(mock,env);
+let first=await handler(req(),site);assert.equal(first.status,200);assert.equal((await first.json()).replayed,false);
+let second=await handler(req(),site);assert.equal(second.status,200);assert.equal((await second.json()).replayed,true);assert.equal(calls.filter(x=>x.endsWith('/checkout/preferences')).length,1);
+console.log('PASS: disabled, wrong site, non-test seller, create and replay');

@@ -55,6 +55,18 @@ const stockAction = async (action) => {
  inFlight.current=true;
  try { const r=await fetch('/.netlify/functions/test-stock-action',{method:'POST',headers:{'Content-Type':'application/json','X-Test-Guest-Scope':quoteStatus.scope},body:JSON.stringify({order_id:quoteStatus.order.order_id,action})}); const d=await r.json(); if(!r.ok||d.test!==true||d.payment_enabled!==false||d.order_id!==quoteStatus.order.order_id)throw new Error(d.error||'Acción TEST no disponible'); setQuoteStatus(prev=>prev?.order?.order_id===d.order_id?{...prev,order:{...prev.order,...d},actionError:d.rejected?'La reserva ya no permite esta acción.':null}:prev); }catch(e){setQuoteStatus(prev=>({...prev,actionError:e.message}));}finally{inFlight.current=false;}
 };
+const openSandbox=async()=>{
+ if(inFlight.current||!quoteStatus?.order||quoteStatus.order.stock_state!=="reserved")return;
+ inFlight.current=true;
+ try{
+ const r=await fetch("/.netlify/functions/create-test-mp-preference",{method:"POST",headers:{"Content-Type":"application/json","X-Test-Guest-Scope":quoteStatus.scope},body:JSON.stringify({order_id:quoteStatus.order.order_id})});
+ const d=await r.json();
+ if(!r.ok||d.test!==true||d.payment_enabled!==false||d.order_id!==quoteStatus.order.order_id)throw new Error(d.error||"Sandbox no disponible");
+ const u=new URL(d.sandbox_url);
+ if(u.protocol!=="https:"||u.username||u.password||u.port||!["sandbox.mercadopago.com","sandbox.mercadopago.cl"].includes(u.hostname)||u.searchParams.get("pref_id")!==d.preference_id)throw new Error("Enlace Sandbox inválido");
+ setQuoteStatus(prev=>prev?.order?.order_id===d.order_id?{...prev,mpPreference:d,actionError:null}:prev);
+ }catch(e){setQuoteStatus(prev=>({...prev,actionError:e.message}));}finally{inFlight.current=false;}
+};
 const newTestOrder=()=>{if(inFlight.current)return;sessionStorage.removeItem('bpl-test-quote-key-v1');setQuoteStatus(null);};
 const increaseQty = (index) => {
 
@@ -139,6 +151,7 @@ return (
   aplicaEnvio={aplicaEnvio}
   quoteStatus={quoteStatus}
   stockAction={stockAction}
+  openSandbox={openSandbox}
   newTestOrder={newTestOrder}
   resetDraft={resetDraft}
 

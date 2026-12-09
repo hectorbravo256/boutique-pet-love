@@ -1,0 +1,1 @@
+export default async function(req,context){if(context?.site?.id!=="f40e0ed1-16cb-4f7d-a228-5c60cd8bf8c8")return new Response(null,{status:403});return new Response(null,{status:req.method==="POST"?204:405});}
