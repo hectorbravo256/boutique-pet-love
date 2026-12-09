@@ -15,8 +15,8 @@ export function createHandler(fetchRpc=fetch){return async function(req,context)
  const seen=new Set();for(const i of body.items){if(!Number.isSafeInteger(i?.id)||i.id<=0||!Number.isSafeInteger(i.qty)||i.qty<1||i.qty>1000||!Number.isSafeInteger(i.price)||i.price<1||seen.has(i.id))return reply(400,{error:"Variante, cantidad o precio inválido"});seen.add(i.id);}
  const result=await fetchRpc(URL,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({p_scope:scope,p_key:key,p_region:body.region,p_items:body.items.map(({id,qty,price})=>({id,qty,price}))}),signal:AbortSignal.timeout(10000)});
  if(!result.ok)return reply([400,409,429].includes(result.status)?result.status:503,{error:result.status===409?"El precio, stock o pedido cambió. Revisa el carrito.":result.status===429?"Límite de pedidos TEST alcanzado.":"No se pudo registrar el pedido TEST"});
- const d=await result.json();if(d?.test!==true||d.payment_enabled!==false||d.status!=="pending_test_payment"||typeof d.order_id!=="string"||!Number.isSafeInteger(d.total)||d.total<=0)return reply(503,{error:"Respuesta TEST inválida"});
- return reply(200,{test:true,payment_enabled:false,order_id:d.order_id,status:d.status,subtotal:d.subtotal,shipping:d.shipping,total:d.total,replayed:d.replayed===true});
+ const d=await result.json();if(d?.test!==true||d.payment_enabled!==false||d.status!=="pending_test_payment"||!["reserved","paid_test","cancelled","expired"].includes(d.stock_state)||typeof d.order_id!=="string"||!Number.isSafeInteger(d.total)||d.total<=0)return reply(503,{error:"Respuesta TEST inválida"});
+ return reply(200,{test:true,payment_enabled:false,order_id:d.order_id,status:d.status,subtotal:d.subtotal,shipping:d.shipping,total:d.total,replayed:d.replayed===true,stock_state:d.stock_state,expires_at:d.expires_at});
  }catch{return reply(503,{error:"Registro TEST no disponible. Reintenta sin cambiar el carrito."});}
 };}
 export default createHandler();

@@ -45,11 +45,17 @@ const handleMercadoPago = async () => {
     const orderResponse=await fetch("/.netlify/functions/create-test-order",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":key,"X-Test-Guest-Scope":scope},body:JSON.stringify(payload)});
     const order=await orderResponse.json();
     if(!orderResponse.ok||order.test!==true||order.payment_enabled!==false||!order.order_id||order.status!=="pending_test_payment")throw new Error(order.error||"Registro TEST no disponible");
-    setQuoteStatus({data,order});
+    setQuoteStatus({data,order,scope});
   }catch(e){setQuoteStatus({error:e.message||"Validación no disponible"});}
   finally{inFlight.current=false;}
 };
 
+const stockAction = async (action) => {
+ if(inFlight.current||!quoteStatus?.order)return;
+ inFlight.current=true;
+ try { const r=await fetch('/.netlify/functions/test-stock-action',{method:'POST',headers:{'Content-Type':'application/json','X-Test-Guest-Scope':quoteStatus.scope},body:JSON.stringify({order_id:quoteStatus.order.order_id,action})}); const d=await r.json(); if(!r.ok||d.test!==true||d.payment_enabled!==false||d.order_id!==quoteStatus.order.order_id)throw new Error(d.error||'Acción TEST no disponible'); setQuoteStatus(prev=>prev?.order?.order_id===d.order_id?{...prev,order:{...prev.order,...d},actionError:d.rejected?'La reserva ya no permite esta acción.':null}:prev); }catch(e){setQuoteStatus(prev=>({...prev,actionError:e.message}));}finally{inFlight.current=false;}
+};
+const newTestOrder=()=>{if(inFlight.current)return;sessionStorage.removeItem('bpl-test-quote-key-v1');setQuoteStatus(null);};
 const increaseQty = (index) => {
 
   const updated = [...cart];
@@ -132,6 +138,8 @@ return (
   handleMercadoPago={handleMercadoPago}
   aplicaEnvio={aplicaEnvio}
   quoteStatus={quoteStatus}
+  stockAction={stockAction}
+  newTestOrder={newTestOrder}
   resetDraft={resetDraft}
 
   /* 🔥 NUEVO */

@@ -71,6 +71,8 @@ export default function Checkout({
   setFormData,
   handleMercadoPago,
   quoteStatus,
+  stockAction,
+  newTestOrder,
   resetDraft,
   aplicaEnvio,
 
@@ -493,7 +495,7 @@ window.innerWidth >= 768
 
       ? "❌ Sin stock"
 
-      : `Stock disponible: ${
+      : `Stock de catálogo (referencia): ${
           stockMap[
             `${item.product_id}-${item.size}`
           ]
@@ -1041,7 +1043,7 @@ if (stock === undefined) {
   "🧪 TEST: crear pedido simulado (sin pago)"
 )}
         </button>
-        {quoteStatus && <div role="status" className="mt-3 p-3 rounded border">{quoteStatus.error ? `TEST: ${quoteStatus.error}` : <><p>TEST: pedido simulado registrado. Pagos y ventas reales deshabilitados.</p><p>Total {quoteStatus.data.total.toLocaleString('es-CL')} CLP</p><p>ID de operación: {quoteStatus.data.operation_id}</p><p>ID de pedido TEST: {quoteStatus.order.order_id}</p><p>Estado: pendiente de pago TEST</p><p>{quoteStatus.order.replayed ? 'Reintento detectado: resultado guardado sin duplicar.' : 'Primer registro de este pedido.'}</p></>}</div>}
+        {quoteStatus && <div role="status" className="mt-3 p-3 rounded border">{quoteStatus.error ? `TEST: ${quoteStatus.error}` : <><p>TEST: pedido simulado registrado. Pagos y ventas reales deshabilitados.</p><p>Total {quoteStatus.data.total.toLocaleString('es-CL')} CLP</p><p>ID de operación: {quoteStatus.data.operation_id}</p><p>ID de pedido TEST: {quoteStatus.order.order_id}</p><p>Estado de inventario TEST: {({reserved:'Reservado (pendiente de pago)',paid_test:'Pago simulado confirmado — stock consumido',cancelled:'Cancelado — stock liberado',expired:'Vencido — stock liberado'})[quoteStatus.order.stock_state]}</p>{quoteStatus.order.stock_state==='reserved' && <p>Reserva hasta: {new Date(quoteStatus.order.expires_at).toLocaleString('es-CL',{timeZone:'America/Santiago'})}</p>}{quoteStatus.actionError && <p role="alert">{quoteStatus.actionError}</p>}<div className="flex flex-wrap gap-2 mt-3"><button type="button" className="border rounded p-2" onClick={()=>stockAction('status')}>Consultar reserva TEST</button>{['reserved','paid_test'].includes(quoteStatus.order.stock_state)&&<button type="button" className="bg-green-600 text-white rounded p-2" onClick={()=>stockAction('confirm')}>Confirmar pago SIMULADO</button>}{['reserved','cancelled'].includes(quoteStatus.order.stock_state)&&<button type="button" className="border rounded p-2" onClick={()=>stockAction('cancel')}>Cancelar reserva TEST</button>}{['cancelled','expired','paid_test'].includes(quoteStatus.order.stock_state)&&<button type="button" className="border rounded p-2" onClick={newTestOrder}>Nuevo pedido TEST</button>}</div><p>{quoteStatus.order.replayed ? 'Reintento detectado: resultado guardado sin duplicar.' : 'Primer registro de este pedido.'}</p></>}</div>}
         <button type="button" onClick={resetDraft} className="mt-3 text-sm underline">Borrar datos del checkout</button>
       </div>
     </div>
