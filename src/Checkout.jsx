@@ -52,6 +52,16 @@ function correoValido(value) {
   return /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(String(value || "").trim());
 }
 
+function normalizarTelefono(value) {
+  const raw = String(value || "");
+  if (!raw.trim()) return "";
+  const digits = raw.replace(/\D/g, "");
+  const local = raw.trim().startsWith("+56") || (digits.startsWith("56") && digits.length >= 11)
+    ? digits.slice(2)
+    : digits;
+  return "+56" + local.slice(0, 9);
+}
+
 export default function Checkout({
   cart,
   total,
@@ -843,27 +853,26 @@ window.innerWidth >= 768
 		)}
 
 	<input
+  type="tel"
+  inputMode="tel"
+  autoComplete="tel"
+  aria-label="Teléfono celular"
   placeholder="+56 9 1234 5678"
   value={formData.telefono || ""}
   onChange={(e) => {
-    let value = e.target.value;
-
-    // Quitar todo lo que no sea número o +
-    value = value.replace(/[^\d+]/g, "");
-
-    // Si no empieza con +56 → lo agregamos
-    if (!value.startsWith("+56")) {
-      value = "+56" + value.replace("+", "").replace(/^56/, "");
-    }
-
-    setFormData({
-      ...formData,
-      telefono: value
-    });
+    const telefono = normalizarTelefono(e.target.value);
+    setFormData(prev => ({ ...prev, telefono }));
+    setErrors(prev => ({ ...prev, telefono: "" }));
   }}
-  className={`w-full p-2 rounded border ${
-    errors.telefono ? "border-red-500 bg-red-50" : "border-gray-300"
-  }`}
+  onBlur={() => {
+    setErrors(prev => ({
+      ...prev,
+      telefono: /^\+569\d{8}$/.test(formData.telefono || "")
+        ? ""
+        : "Ingresa un celular válido: +56 9 seguido de 8 dígitos"
+    }));
+  }}
+  className={`w-full p-2 rounded border ${errors.telefono ? "border-red-500 bg-red-50" : "border-gray-300"}`}
 />
 
 {errors.telefono && (
