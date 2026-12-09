@@ -7,7 +7,7 @@
   edge_functions = "netlify/test-disabled-edge"
 
 [functions]
-  directory = "netlify/test-disabled-functions"
+  directory = "netlify/test-functions"
 
 
 
