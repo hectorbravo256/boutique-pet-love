@@ -42,7 +42,10 @@ const handleMercadoPago = async () => {
     const response=await fetch("/.netlify/functions/validate-quote",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":key,"X-Test-Guest-Scope":scope},body:JSON.stringify(payload)});
     const data=await response.json();
     if(!response.ok||data.test!==true||data.payment_enabled!==false||!data.operation_id)throw new Error(data.error||"Validación no disponible");
-    setQuoteStatus({data});
+    const orderResponse=await fetch("/.netlify/functions/create-test-order",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":key,"X-Test-Guest-Scope":scope},body:JSON.stringify(payload)});
+    const order=await orderResponse.json();
+    if(!orderResponse.ok||order.test!==true||order.payment_enabled!==false||!order.order_id||order.status!=="pending_test_payment")throw new Error(order.error||"Registro TEST no disponible");
+    setQuoteStatus({data,order});
   }catch(e){setQuoteStatus({error:e.message||"Validación no disponible"});}
   finally{inFlight.current=false;}
 };

@@ -1038,10 +1038,10 @@ if (stock === undefined) {
     <span>TEST: validando...</span>
   </div>
 ) : (
-  "🧪 TEST: simular validación del pedido (sin pago)"
+  "🧪 TEST: crear pedido simulado (sin pago)"
 )}
         </button>
-        {quoteStatus && <div role="status" className="mt-3 p-3 rounded border">{quoteStatus.error ? `TEST: ${quoteStatus.error}` : <><p>TEST: cotización validada. Pagos y ventas deshabilitados.</p><p>Total {quoteStatus.data.total.toLocaleString('es-CL')} CLP</p><p>ID de operación: {quoteStatus.data.operation_id}</p><p>{quoteStatus.data.replayed ? 'Reintento detectado: resultado guardado sin duplicar.' : 'Primera validación de este carrito.'}</p></>}</div>}
+        {quoteStatus && <div role="status" className="mt-3 p-3 rounded border">{quoteStatus.error ? `TEST: ${quoteStatus.error}` : <><p>TEST: pedido simulado registrado. Pagos y ventas reales deshabilitados.</p><p>Total {quoteStatus.data.total.toLocaleString('es-CL')} CLP</p><p>ID de operación: {quoteStatus.data.operation_id}</p><p>ID de pedido TEST: {quoteStatus.order.order_id}</p><p>Estado: pendiente de pago TEST</p><p>{quoteStatus.order.replayed ? 'Reintento detectado: resultado guardado sin duplicar.' : 'Primer registro de este pedido.'}</p></>}</div>}
         <button type="button" onClick={resetDraft} className="mt-3 text-sm underline">Borrar datos del checkout</button>
       </div>
     </div>
