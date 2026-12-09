@@ -39,7 +39,10 @@ export function createHandler(fetcher=fetch,env=process.env){return async(req,co
  if(String(u.id)!==seller||u.site_id!=="MLC"||!Array.isArray(u.tags)||!u.tags.includes("test_user"))return ret(403,"seller_not_test");
  const res=await get("/v1/payments/"+id);if(!res.ok)return ret(503,"payment_api_"+res.status);
  const p=await res.json();
- if(p.live_mode!==false)return ret(403,"payment_mode_not_test");
+ // Checkout Pro test sellers use APP_USR credentials; mode alone is not proof of real funds.
+ // Only the verified test_user seller, its own payment, and the stored TEST preference may reach the RPC.
+ if(p.live_mode!==false&&p.live_mode!==true)return ret(403,"payment_mode_unknown");
+ if(p.live_mode===true)console.warn("TEST webhook: test_seller_live_flag");
  if(String(p.id)!==id||String(p.collector_id)!==seller||p.currency_id!=="CLP"||!uuid(p.external_reference)||!Number.isSafeInteger(p.transaction_amount)||p.transaction_amount<=0)return ret(403,"payment_identity_mismatch");
  if(!["approved","pending","in_process","rejected","cancelled","refunded","charged_back","authorized","in_mediation"].includes(p.status))return ret(422);
  const merchant=String(p.order?.id||"");if(!digits(merchant)||p.order?.type!=="mercadopago")return ret(503,"merchant_order_unavailable");
