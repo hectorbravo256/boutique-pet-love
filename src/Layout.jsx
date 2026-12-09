@@ -119,7 +119,10 @@ const showToast = (message) => {
     const ids=rows.map(x=>x.id);
     supabase.from("product_variants").select("id,stock").in("id",ids).then(({data,error})=>{
       if(cancelled||error||!data||localStorage.getItem("cart")!==raw)return;
-      const next=normalizeCart(rows,new Map(data.map(x=>[String(x.id),x.stock])));
+      const liveStock=new Map(data.map(x=>[String(x.id),x.stock]));
+      // An incomplete response is not evidence that a cart item has no stock.
+      if(rows.some(x=>!liveStock.has(String(x.id))))return;
+      const next=normalizeCart(rows,liveStock);
       if(JSON.stringify(next)!==JSON.stringify(rows)){
         saveCart(next);
         window.dispatchEvent(new CustomEvent("toast",{detail:"Actualizamos tu carrito según las existencias actuales."}));

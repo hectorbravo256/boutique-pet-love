@@ -7,10 +7,10 @@ function CheckoutWrapper() {
 
   const [cart, setCart] = useState(readCart);
 
-  const [formData,setFormData] = useState(()=>{const d=cart.length?readDraft(sessionStorage):{...EMPTY};if(!Object.hasOwn(COMUNAS,d.region)){d.region="";d.comuna="";d.empresa_envio="";}else if(!COMUNAS[d.region].includes(d.comuna))d.comuna="";if(!["starken","bluexpress"].includes(d.empresa_envio))d.empresa_envio="";return d;});
+  const [formData,setFormData] = useState(()=>{const d=readDraft(sessionStorage);if(!Object.hasOwn(COMUNAS,d.region)){d.region="";d.comuna="";d.empresa_envio="";}else if(!COMUNAS[d.region].includes(d.comuna))d.comuna="";if(!["starken","bluexpress"].includes(d.empresa_envio))d.empresa_envio="";return d;});
   const inFlight=useRef(false);
   const [quoteStatus,setQuoteStatus]=useState(null);
-  useEffect(()=>{if(cart.length)saveDraft(sessionStorage,formData);else {clearDraft(sessionStorage);if(Object.values(formData).some(Boolean))setFormData({...EMPTY});}},[cart.length,formData]);
+  useEffect(()=>{if(cart.length)saveDraft(sessionStorage,formData);},[cart.length,formData]);
   const resetDraft=()=>{clearDraft(sessionStorage);setFormData({...EMPTY});setQuoteStatus(null);};
 
 // 🔥 CALCULAR TOTALES (MOVER AQUÍ)
@@ -33,7 +33,7 @@ const shipping = aplicaEnvio ? 3500 : 0;
 const totalFinal = total + shipping;
 
 const handleMercadoPago = async () => {
-  if(inFlight.current)return;
+  if(inFlight.current||!cart.length)return;
   inFlight.current=true;
   setQuoteStatus(null);
   try {

@@ -339,7 +339,7 @@ const ahorroCompleto =
   ahorroTotal + ahorroCupon;
 
 	const stockMap = Object.fromEntries(
-  stockDB.map(s => [`${s.product_id}-${s.size}`, s.stock])
+  [...safeCart.map(s => [`${s.product_id}-${s.size}`, s.stock]), ...stockDB.map(s => [`${s.product_id}-${s.size}`, s.stock])]
 );
 
 const validarFormulario = () => {
@@ -399,39 +399,18 @@ const applyCoupon = async () => {
   setCouponError("TEST: validación de cupones pendiente de implementación segura");
 };
 
-	useEffect(() => {
-  const cargarStock = async () => {
-const { data: stockDB } =
-  await supabase
-    .from("product_variants")
-    .select(`
-      product_id,
-      size,
-      stock
-    `);
-
-    setStockDB(stockDB || []);
-  };
-
-  cargarStock();
+useEffect(() => {
+  let active=true;
+  async function cargarStock() {
+    const {data,error}=await supabase.from("product_variants").select("product_id,size,stock");
+    if(active && !error && Array.isArray(data)) setStockDB(data);
+  }
+  cargarStock().catch(()=>{});
+  return ()=>{active=false;};
 }, []);
 
-	useEffect(() => {
-  const updatedCart = safeCart.map(item => {
-const stock =
-  stockMap[
-    `${item.product_id}-${item.size}`
-  ] || 0;
-
-    if (item.qty > stock) {
-      return { ...item, qty: stock };
-    }
-
-    return item;
-  });
-
-  localStorage.setItem("cart", JSON.stringify(updatedCart));
-}, [stockDB, cart]);
+// Never write the cart from an asynchronous stock lookup.
+// The cart owner handles quantities; the server validates stock before reservation.
 
 	useEffect(() => {
   if (!window.gtag || !safeCart.length) return;
@@ -993,6 +972,7 @@ window.innerWidth >= 768
         <button
           onClick={async () => {
 
+  if (!safeCart.length) return;
   // 🔥 VALIDAR STOCK REAL
   for (const item of cart) {
 
