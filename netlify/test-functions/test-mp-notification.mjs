@@ -4,7 +4,7 @@ const MP="https://api.mercadopago.com";
 const DB="https://gztsfbdtevhcskdztiiu.supabase.co/rest/v1/rpc/";
 const digits=v=>typeof v==="string"&&/^[0-9]{1,25}$/.test(v);
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
-const ret=status=>new Response(null,{status,headers:{"Cache-Control":"no-store"}});
+const ret=(status,stage)=>{if(stage)console.warn("TEST webhook:",stage);return new Response(null,{status,headers:{"Cache-Control":"no-store"}});};
 export function validSignature(req,secret,now=Date.now()){
  const id=new URL(req.url).searchParams.get("data.id"), rid=req.headers.get("x-request-id"), sig=req.headers.get("x-signature")||"";
  const parts=sig.split(",").map(x=>x.trim().split("="));
@@ -22,8 +22,8 @@ export function createHandler(fetcher=fetch,env=process.env){return async(req,co
  const url=new URL(req.url);
  if(url.origin!=="https://boutique-pet-love-test.netlify.app")return ret(403);
  const token=env.MP_TEST_ACCESS_TOKEN,seller=env.MP_TEST_SELLER_ID,key=env.BPL_TEST_SUPABASE_SERVICE_ROLE_KEY,secret=env.MP_TEST_WEBHOOK_SECRET;
- if(env.MP_TEST_ENABLED!=="true"||!token||!key||!secret||!digits(seller))return ret(503);
- if(!validSignature(req,secret))return ret(401);
+ if(env.MP_TEST_ENABLED!=="true"||!token||!key||!secret||!digits(seller))return ret(503,"configuration_unavailable");
+ if(!validSignature(req,secret))return ret(401,"signature_invalid");
  try{
  const raw=await req.text();if(raw.length>10000)return ret(413);
  let event;try{event=JSON.parse(raw);}catch{return ret(400);}
@@ -32,20 +32,20 @@ export function createHandler(fetcher=fetch,env=process.env){return async(req,co
  if(String(event.data?.id)!==id||String(event.user_id)!==seller||event.live_mode!==false)return ret(403);
  const headers={Authorization:"Bearer "+token};
  const get=async path=>fetcher(MP+path,{headers,signal:AbortSignal.timeout(3000),redirect:"error"});
- const me=await get("/users/me");if(!me.ok)return ret(503);
+ const me=await get("/users/me");if(!me.ok)return ret(503,"seller_api_"+me.status);
  const u=await me.json();
  if(String(u.id)!==seller||u.site_id!=="MLC"||!u.tags?.includes("test_user"))return ret(403);
- const res=await get("/v1/payments/"+id);if(!res.ok)return ret(503);
+ const res=await get("/v1/payments/"+id);if(!res.ok)return ret(503,"payment_api_"+res.status);
  const p=await res.json();
  if(String(p.id)!==id||String(p.collector_id)!==seller||p.live_mode!==false||p.currency_id!=="CLP"||!uuid(p.external_reference)||!Number.isSafeInteger(p.transaction_amount)||p.transaction_amount<=0)return ret(403);
  if(!["approved","pending","in_process","rejected","cancelled","refunded","charged_back","authorized","in_mediation"].includes(p.status))return ret(422);
- const merchant=String(p.order?.id||"");if(!digits(merchant)||p.order?.type!=="mercadopago")return ret(503);
- const mr=await get("/merchant_orders/"+merchant);if(!mr.ok)return ret(503);
+ const merchant=String(p.order?.id||"");if(!digits(merchant)||p.order?.type!=="mercadopago")return ret(503,"merchant_order_unavailable");
+ const mr=await get("/merchant_orders/"+merchant);if(!mr.ok)return ret(503,"merchant_api_"+mr.status);
  const m=await mr.json();
  if(String(m.id)!==merchant||String(m.collector?.id)!==seller||m.external_reference!==p.external_reference||typeof m.preference_id!=="string"||!m.payments?.some(x=>String(x.id)===id))return ret(403);
  const rpc=await fetcher(DB+"test_mp_payment_apply",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({p_order:p.external_reference,p_preference:m.preference_id,p_payment:id,p_amount:p.transaction_amount,p_status:p.status}),signal:AbortSignal.timeout(3000),redirect:"error"});
- if(!rpc.ok)return ret(503);
+ if(!rpc.ok)return ret(503,"database_rpc_"+rpc.status);
  const d=await rpc.json();return ret(d.outcome==="mismatch"?403:["confirmed","not_paid","review"].includes(d.outcome)?200:503);
- }catch{return ret(503);}
+ }catch{return ret(503,"unexpected_failure");}
 };}
 export default createHandler();
