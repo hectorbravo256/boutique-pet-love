@@ -1,22 +1,17 @@
 import { readCart } from "./cartStock.mjs";
-import { useEffect, useState } from "react";
-import Checkout from "./Checkout";
+import { useEffect, useState, useRef } from "react";
+import Checkout, { COMUNAS } from "./Checkout";
+import { EMPTY,readDraft,saveDraft,clearDraft,quoteCredentials } from "./testCheckoutSession.mjs";
 
 function CheckoutWrapper() {
 
   const [cart, setCart] = useState(readCart);
 
-  const [formData, setFormData] = useState({
-  nombre: "",
-  rut: "",
-  direccion: "",
-  comuna: "",
-  region: "",
-  empresa_envio: "",
-  correo: "",
-  telefono: "",
-  observacion: "",
-});
+  const [formData,setFormData] = useState(()=>{const d=cart.length?readDraft(sessionStorage):{...EMPTY};if(!Object.hasOwn(COMUNAS,d.region)){d.region="";d.comuna="";d.empresa_envio="";}else if(!COMUNAS[d.region].includes(d.comuna))d.comuna="";if(!["starken","bluexpress"].includes(d.empresa_envio))d.empresa_envio="";return d;});
+  const inFlight=useRef(false);
+  const [quoteStatus,setQuoteStatus]=useState(null);
+  useEffect(()=>{if(cart.length)saveDraft(sessionStorage,formData);else {clearDraft(sessionStorage);if(Object.values(formData).some(Boolean))setFormData({...EMPTY});}},[cart.length,formData]);
+  const resetDraft=()=>{clearDraft(sessionStorage);setFormData({...EMPTY});setQuoteStatus(null);};
 
 // 🔥 CALCULAR TOTALES (MOVER AQUÍ)
 const total = cart.reduce(
@@ -38,20 +33,18 @@ const shipping = aplicaEnvio ? 3500 : 0;
 const totalFinal = total + shipping;
 
 const handleMercadoPago = async () => {
+  if(inFlight.current)return;
+  inFlight.current=true;
+  setQuoteStatus(null);
   try {
-    const response = await fetch("/.netlify/functions/validate-quote", {
-      method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({region:formData.region,items:cart.map(item=>({id:Number(item.id),qty:Number(item.qty),price:Number(item.price)}))})
-    });
-    const data = await response.json();
-    if (!response.ok || data.test !== true || data.payment_enabled !== false) {
-      alert("TEST: " + (data.error || "No se pudo validar el pedido"));
-      return;
-    }
-    alert("TEST: validación de servidor aprobada. Total " + data.total.toLocaleString("es-CL") + " CLP. Pagos y ventas deshabilitados.");
-  } catch {
-    alert("TEST: no se pudo validar el pedido. No se generó ningún pago.");
-  }
+    const payload={region:formData.region,items:cart.map(item=>({id:Number(item.id),qty:Number(item.qty),price:Number(item.price)})).sort((a,b)=>a.id-b.id)};
+    const {scope,key}=quoteCredentials(sessionStorage,payload);
+    const response=await fetch("/.netlify/functions/validate-quote",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":key,"X-Test-Guest-Scope":scope},body:JSON.stringify(payload)});
+    const data=await response.json();
+    if(!response.ok||data.test!==true||data.payment_enabled!==false||!data.operation_id)throw new Error(data.error||"Validación no disponible");
+    setQuoteStatus({data});
+  }catch(e){setQuoteStatus({error:e.message||"Validación no disponible"});}
+  finally{inFlight.current=false;}
 };
 
 const increaseQty = (index) => {
@@ -135,6 +128,8 @@ return (
   setFormData={setFormData}
   handleMercadoPago={handleMercadoPago}
   aplicaEnvio={aplicaEnvio}
+  quoteStatus={quoteStatus}
+  resetDraft={resetDraft}
 
   /* 🔥 NUEVO */
   increaseQty={increaseQty}

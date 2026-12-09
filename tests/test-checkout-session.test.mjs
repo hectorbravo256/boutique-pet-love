@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readDraft,saveDraft,clearDraft,quoteCredentials} from '../src/testCheckoutSession.mjs';
+import {createHandler} from '../netlify/test-functions/validate-quote.mjs';
+const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
+test('draft preserves fields, expires and clears',()=>{const s=storage();saveDraft(s,{nombre:'TEST',region:'RM',comuna:'Santiago',observacion:'nota',extra:'secret'},1000);assert.equal(readDraft(s,1001).observacion,'nota');assert.equal(readDraft(s,1001).extra,undefined);assert.equal(readDraft(s,1801001).nombre,'');saveDraft(s,{nombre:'TEST'});clearDraft(s);assert.equal(readDraft(s).nombre,'');});
+test('draft storage failure graceful',()=>{const s={getItem(){throw Error()},setItem(){throw Error()},removeItem(){throw Error()}};assert.equal(readDraft(s).nombre,'');saveDraft(s,{});clearDraft(s);});
+test('credentials repeat and changed payload changes key',()=>{const s=storage();const first=quoteCredentials(s,{a:1});assert.deepEqual(quoteCredentials(s,{a:1}),first);assert.notEqual(quoteCredentials(s,{a:2}).key,first.key);});
+const site={site:{id:'f40e0ed1-16cb-4f7d-a228-5c60cd8bf8c8'}};
+const body={region:'Región Metropolitana de Santiago',items:[{id:1,qty:1,price:1000}]};
+const req=(b=body, key='12345678-1234-4234-8234-123456789abc')=>new Request('https://example.test',{method:'POST',headers:{'Idempotency-Key':key,'X-Test-Guest-Scope':'0123456789abcdef'.repeat(4)},body:JSON.stringify(b)});
+const fake=()=>{const m=new Map();return {get:async k=>m.get(k)??null,setJSON:async(k,v)=>{if(m.has(k))return {modified:false};m.set(k,v);return {modified:true};}};};
+const fetchCatalog=async()=>Response.json([{id:1,stock:20,price:1000,product_id:1,size:'S',products:{active:true,name:'TEST'}}]);
+test('guest concurrency, replay and conflict',async()=>{const store=fake();const handler=createHandler({openStore:()=>store,fetchCatalog});const responses=await Promise.all(Array.from({length:25},()=>handler(req(),site)));assert.ok(responses.every(r=>r.status===200));const data=await Promise.all(responses.map(r=>r.json()));assert.equal(new Set(data.map(r=>r.operation_id)).size,1);assert.equal(data.filter(r=>!r.replayed).length,1);assert.ok(data.every(r=>r.payment_enabled===false));assert.equal((await handler(req({...body,items:[{id:1,qty:2,price:1000}]}),site)).status,409);assert.equal((await handler(req(),{site:{id:'production'}})).status,403);assert.equal((await handler(req(body,'invalid'),site)).status,400);});
+test('storage unavailable fails closed',async()=>{const handler=createHandler({openStore:()=>{throw Error()},fetchCatalog});assert.equal((await handler(req(),site)).status,503);});

@@ -7,7 +7,7 @@ import {
 
 
 // Catálogo de regiones y comunas de Chile (16 regiones, 346 comunas).
-const COMUNAS = Object.fromEntries(Object.entries({
+export const COMUNAS = Object.fromEntries(Object.entries({
   "Región de Arica y Parinacota": "Arica|Camarones|Putre|General Lagos",
   "Región de Tarapacá": "Iquique|Alto Hospicio|Pozo Almonte|Camiña|Colchane|Huara|Pica",
   "Región de Antofagasta": "Antofagasta|Mejillones|Sierra Gorda|Taltal|Calama|Ollagüe|San Pedro de Atacama|Tocopilla|María Elena",
@@ -70,6 +70,8 @@ export default function Checkout({
   formData,
   setFormData,
   handleMercadoPago,
+  quoteStatus,
+  resetDraft,
   aplicaEnvio,
 
   increaseQty,
@@ -974,6 +976,7 @@ window.innerWidth >= 768
 
           <textarea
             placeholder="Observación"
+            value={formData.observacion || ""}
             className="w-full border p-2 rounded"
             onChange={(e) => setFormData({...formData, observacion: e.target.value})}
           />
@@ -1032,12 +1035,14 @@ if (stock === undefined) {
           {loading ? (
   <div className="flex items-center justify-center gap-2">
     <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-    <span>Procesando...</span>
+    <span>TEST: validando...</span>
   </div>
 ) : (
-  "💳 Pagar con MercadoPago"
+  "🧪 TEST: simular validación del pedido (sin pago)"
 )}
         </button>
+        {quoteStatus && <div role="status" className="mt-3 p-3 rounded border">{quoteStatus.error ? `TEST: ${quoteStatus.error}` : <><p>TEST: cotización validada. Pagos y ventas deshabilitados.</p><p>Total {quoteStatus.data.total.toLocaleString('es-CL')} CLP</p><p>ID de operación: {quoteStatus.data.operation_id}</p><p>{quoteStatus.data.replayed ? 'Reintento detectado: resultado guardado sin duplicar.' : 'Primera validación de este carrito.'}</p></>}</div>}
+        <button type="button" onClick={resetDraft} className="mt-3 text-sm underline">Borrar datos del checkout</button>
       </div>
     </div>
   );
