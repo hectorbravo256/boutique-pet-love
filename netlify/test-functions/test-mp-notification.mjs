@@ -29,23 +29,26 @@ export function createHandler(fetcher=fetch,env=process.env){return async(req,co
  let event;try{event=JSON.parse(raw);}catch{return ret(400);}
  const id=url.searchParams.get("data.id");
  if(event.type!=="payment")return ret(204);
- if(String(event.data?.id)!==id||String(event.user_id)!==seller||event.live_mode!==false)return ret(403);
+ if(String(event.data?.id)!==id||String(event.user_id)!==seller)return ret(403,"event_identity_mismatch");
+ // The notification flag is not authoritative: verify the payment using the TEST seller API.
+ if(event.live_mode!==false)console.warn("TEST webhook: event_mode_discrepancy");
  const headers={Authorization:"Bearer "+token};
  const get=async path=>fetcher(MP+path,{headers,signal:AbortSignal.timeout(3000),redirect:"error"});
  const me=await get("/users/me");if(!me.ok)return ret(503,"seller_api_"+me.status);
  const u=await me.json();
- if(String(u.id)!==seller||u.site_id!=="MLC"||!u.tags?.includes("test_user"))return ret(403);
+ if(String(u.id)!==seller||u.site_id!=="MLC"||!Array.isArray(u.tags)||!u.tags.includes("test_user"))return ret(403,"seller_not_test");
  const res=await get("/v1/payments/"+id);if(!res.ok)return ret(503,"payment_api_"+res.status);
  const p=await res.json();
- if(String(p.id)!==id||String(p.collector_id)!==seller||p.live_mode!==false||p.currency_id!=="CLP"||!uuid(p.external_reference)||!Number.isSafeInteger(p.transaction_amount)||p.transaction_amount<=0)return ret(403);
+ if(p.live_mode!==false)return ret(403,"payment_mode_not_test");
+ if(String(p.id)!==id||String(p.collector_id)!==seller||p.currency_id!=="CLP"||!uuid(p.external_reference)||!Number.isSafeInteger(p.transaction_amount)||p.transaction_amount<=0)return ret(403,"payment_identity_mismatch");
  if(!["approved","pending","in_process","rejected","cancelled","refunded","charged_back","authorized","in_mediation"].includes(p.status))return ret(422);
  const merchant=String(p.order?.id||"");if(!digits(merchant)||p.order?.type!=="mercadopago")return ret(503,"merchant_order_unavailable");
  const mr=await get("/merchant_orders/"+merchant);if(!mr.ok)return ret(503,"merchant_api_"+mr.status);
  const m=await mr.json();
- if(String(m.id)!==merchant||String(m.collector?.id)!==seller||m.external_reference!==p.external_reference||typeof m.preference_id!=="string"||!m.payments?.some(x=>String(x.id)===id))return ret(403);
+ if(String(m.id)!==merchant||String(m.collector?.id)!==seller||m.external_reference!==p.external_reference||typeof m.preference_id!=="string"||!m.payments?.some(x=>String(x.id)===id))return ret(403,"merchant_identity_mismatch");
  const rpc=await fetcher(DB+"test_mp_payment_apply",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({p_order:p.external_reference,p_preference:m.preference_id,p_payment:id,p_amount:p.transaction_amount,p_status:p.status}),signal:AbortSignal.timeout(3000),redirect:"error"});
  if(!rpc.ok)return ret(503,"database_rpc_"+rpc.status);
- const d=await rpc.json();return ret(d.outcome==="mismatch"?403:["confirmed","not_paid","review"].includes(d.outcome)?200:503);
+ const d=await rpc.json();if(d.outcome==="mismatch")return ret(403,"database_order_mismatch");return ret(["confirmed","not_paid","review"].includes(d.outcome)?200:503);
  }catch{return ret(503,"unexpected_failure");}
 };}
 export default createHandler();
