@@ -6,6 +6,52 @@ import {
 } from "./admin/inventory/paket/paketShippingSchedule";
 
 
+// Catálogo de regiones y comunas de Chile (16 regiones, 346 comunas).
+const COMUNAS = Object.fromEntries(Object.entries({
+  "Región de Arica y Parinacota": "Arica|Camarones|Putre|General Lagos",
+  "Región de Tarapacá": "Iquique|Alto Hospicio|Pozo Almonte|Camiña|Colchane|Huara|Pica",
+  "Región de Antofagasta": "Antofagasta|Mejillones|Sierra Gorda|Taltal|Calama|Ollagüe|San Pedro de Atacama|Tocopilla|María Elena",
+  "Región de Atacama": "Copiapó|Caldera|Tierra Amarilla|Chañaral|Diego de Almagro|Vallenar|Alto del Carmen|Freirina|Huasco",
+  "Región de Coquimbo": "La Serena|Coquimbo|Andacollo|La Higuera|Paiguano|Vicuña|Illapel|Canela|Los Vilos|Salamanca|Ovalle|Combarbalá|Monte Patria|Punitaqui|Río Hurtado",
+  "Región de Valparaíso": "Valparaíso|Casablanca|Concón|Juan Fernández|Puchuncaví|Quintero|Viña del Mar|Isla de Pascua|Los Andes|Calle Larga|Rinconada|San Esteban|La Ligua|Cabildo|Papudo|Petorca|Zapallar|Quillota|Calera|Hijuelas|La Cruz|Nogales|San Antonio|Algarrobo|Cartagena|El Quisco|El Tabo|Santo Domingo|San Felipe|Catemu|Llaillay|Panquehue|Putaendo|Santa María|Quilpué|Limache|Olmué|Villa Alemana",
+  "Región Metropolitana de Santiago": "Santiago|Cerrillos|Cerro Navia|Conchalí|El Bosque|Estación Central|Huechuraba|Independencia|La Cisterna|La Florida|La Granja|La Pintana|La Reina|Las Condes|Lo Barnechea|Lo Espejo|Lo Prado|Macul|Maipú|Ñuñoa|Pedro Aguirre Cerda|Peñalolén|Providencia|Pudahuel|Quilicura|Quinta Normal|Recoleta|Renca|San Joaquín|San Miguel|San Ramón|Vitacura|Puente Alto|Pirque|San José de Maipo|Colina|Lampa|Tiltil|San Bernardo|Buin|Calera de Tango|Paine|Melipilla|Alhué|Curacaví|María Pinto|San Pedro|Talagante|El Monte|Isla de Maipo|Padre Hurtado|Peñaflor",
+  "Región del Libertador General Bernardo O'Higgins": "Rancagua|Codegua|Coinco|Coltauco|Doñihue|Graneros|Las Cabras|Machalí|Malloa|Mostazal|Olivar|Peumo|Pichidegua|Quinta de Tilcoco|Rengo|Requínoa|San Vicente|Pichilemu|La Estrella|Litueche|Marchigüe|Navidad|Paredones|San Fernando|Chépica|Chimbarongo|Lolol|Nancagua|Palmilla|Peralillo|Placilla|Pumanque|Santa Cruz",
+  "Región del Maule": "Talca|Constitución|Curepto|Empedrado|Maule|Pelarco|Pencahue|Río Claro|San Clemente|San Rafael|Cauquenes|Chanco|Pelluhue|Curicó|Hualañé|Licantén|Molina|Rauco|Romeral|Sagrada Familia|Teno|Vichuquén|Linares|Colbún|Longaví|Parral|Retiro|San Javier|Villa Alegre|Yerbas Buenas",
+  "Región de Ñuble": "Chillán|Bulnes|Chillán Viejo|El Carmen|Pemuco|Pinto|Quillón|San Ignacio|Yungay|Quirihue|Cobquecura|Coelemu|Ninhue|Portezuelo|Ránquil|Treguaco|San Carlos|Coihueco|Ñiquén|San Fabián|San Nicolás",
+  "Región del Biobío": "Concepción|Coronel|Chiguayante|Florida|Hualqui|Lota|Penco|San Pedro de la Paz|Santa Juana|Talcahuano|Tomé|Hualpén|Lebu|Arauco|Cañete|Contulmo|Curanilahue|Los Álamos|Tirúa|Los Ángeles|Antuco|Cabrero|Laja|Mulchén|Nacimiento|Negrete|Quilaco|Quilleco|San Rosendo|Santa Bárbara|Tucapel|Yumbel|Alto Biobío",
+  "Región de La Araucanía": "Temuco|Carahue|Cunco|Curarrehue|Freire|Galvarino|Gorbea|Lautaro|Loncoche|Melipeuco|Nueva Imperial|Padre Las Casas|Perquenco|Pitrufquén|Pucón|Saavedra|Teodoro Schmidt|Toltén|Vilcún|Villarrica|Cholchol|Angol|Collipulli|Curacautín|Ercilla|Lonquimay|Los Sauces|Lumaco|Purén|Renaico|Traiguén|Victoria",
+  "Región de Los Ríos": "Valdivia|Corral|Lanco|Los Lagos|Máfil|Mariquina|Paillaco|Panguipulli|La Unión|Futrono|Lago Ranco|Río Bueno",
+  "Región de Los Lagos": "Puerto Montt|Calbuco|Cochamó|Fresia|Frutillar|Los Muermos|Llanquihue|Maullín|Puerto Varas|Castro|Ancud|Chonchi|Curaco de Vélez|Dalcahue|Puqueldón|Queilén|Quellón|Quemchi|Quinchao|Osorno|Puerto Octay|Purranque|Puyehue|Río Negro|San Juan de la Costa|San Pablo|Chaitén|Futaleufú|Hualaihué|Palena",
+  "Región de Aysén del General Carlos Ibáñez del Campo": "Coyhaique|Lago Verde|Aysén|Cisnes|Guaitecas|Cochrane|O'Higgins|Tortel|Chile Chico|Río Ibáñez",
+  "Región de Magallanes y de la Antártica Chilena": "Punta Arenas|Laguna Blanca|Río Verde|San Gregorio|Cabo de Hornos|Antártica|Porvenir|Primavera|Timaukel|Natales|Torres del Paine"
+}).map(([region, names]) => [region, names.split("|").sort((a,b) => a.localeCompare(b,"es"))]));
+
+function rutValido(value) {
+  const raw = String(value || "").trim().toUpperCase();
+  if (!/^(?:\d{1,8}|\d{1,2}(?:\.\d{3}){1,2})-?[\dK]$/.test(raw)) return false;
+  const clean = raw.replace(/[.-]/g, "");
+  const body = clean.slice(0,-1);
+  if (!/^\d{1,8}$/.test(body) || Number(body) === 0) return false;
+  let sum = 0, factor = 2;
+  for (let i = body.length - 1; i >= 0; i--) {
+    sum += Number(body[i]) * factor;
+    factor = factor === 7 ? 2 : factor + 1;
+  }
+  const dv = 11 - sum % 11;
+  return clean.slice(-1) === (dv === 11 ? "0" : dv === 10 ? "K" : String(dv));
+}
+
+function formatoRut(value) {
+  const raw = String(value || "").trim().toUpperCase();
+  if (!rutValido(raw)) return raw;
+  const clean = raw.replace(/[.-]/g, "");
+  return clean.slice(0,-1).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "-" + clean.slice(-1);
+}
+
+function correoValido(value) {
+  return /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(String(value || "").trim());
+}
+
 export default function Checkout({
   cart,
   total,
@@ -291,17 +337,19 @@ const validarFormulario = () => {
 
   if (!formData.rut?.trim()) {
     nuevosErrores.rut = "Ingresa tu RUT";
+  } else if (!rutValido(formData.rut)) {
+    nuevosErrores.rut = "RUT inválido. Revisa el dígito verificador";
   }
 
   if (!formData.direccion?.trim()) {
     nuevosErrores.direccion = "Ingresa tu dirección";
   }
 
-  if (!formData.comuna?.trim()) {
-    nuevosErrores.comuna = "Ingresa tu comuna";
+  if (!COMUNAS[formData.region]?.includes(formData.comuna)) {
+    nuevosErrores.comuna = "Selecciona una comuna de tu región";
   }
 
-  if (!formData.region) {
+  if (!Object.hasOwn(COMUNAS, formData.region)) {
     nuevosErrores.region = "Selecciona una región";
   }
 const regionesConEnvio = [
@@ -319,7 +367,7 @@ if (requiereEmpresaEnvio && !formData.empresa_envio) {
     "Selecciona una empresa de envío";
 }
 
-  if (!formData.correo?.includes("@")) {
+  if (!correoValido(formData.correo)) {
     nuevosErrores.correo = "Correo inválido";
   }
 
@@ -756,7 +804,12 @@ window.innerWidth >= 768
 		)}
 
           <input
-  		placeholder="RUT"
+  		placeholder="RUT (12.345.678-5)"
+            aria-label="RUT"
+            onBlur={() => {
+              setFormData(prev => ({ ...prev, rut: formatoRut(prev.rut) }));
+              setErrors(prev => ({ ...prev, rut: rutValido(formData.rut) ? "" : "RUT inválido. Revisa el dígito verificador" }));
+            }}
   		value={formData.rut || ""}
   		onChange={(e) =>
     		setFormData({ ...formData, rut: e.target.value })
@@ -768,8 +821,83 @@ window.innerWidth >= 768
   		<p className="text-red-500 text-xs">{errors.rut}</p>
 		)}
 
+	   <input
+  		type="email"
+            aria-label="Correo electrónico"
+            placeholder="Correo electrónico"
+            onBlur={() => {
+              setFormData(prev => ({ ...prev, correo: prev.correo.trim() }));
+              setErrors(prev => ({ ...prev, correo: correoValido(formData.correo) ? "" : "Correo electrónico inválido" }));
+            }}
+  		value={formData.correo || ""}
+  		onChange={(e) =>
+    		setFormData({ ...formData, correo: e.target.value })
+  		}
+  		className={`w-full p-2 rounded border ${
+    		errors.correo ? "border-red-500 bg-red-50" : "border-gray-300"
+  		}`}
+		/>
+
+		{errors.correo && (
+  		<p className="text-red-500 text-xs">{errors.correo}</p>
+		)}
+
+	<input
+  placeholder="+56 9 1234 5678"
+  value={formData.telefono || ""}
+  onChange={(e) => {
+    let value = e.target.value;
+
+    // Quitar todo lo que no sea número o +
+    value = value.replace(/[^\d+]/g, "");
+
+    // Si no empieza con +56 → lo agregamos
+    if (!value.startsWith("+56")) {
+      value = "+56" + value.replace("+", "").replace(/^56/, "");
+    }
+
+    setFormData({
+      ...formData,
+      telefono: value
+    });
+  }}
+  className={`w-full p-2 rounded border ${
+    errors.telefono ? "border-red-500 bg-red-50" : "border-gray-300"
+  }`}
+/>
+
+{errors.telefono && (
+  <p className="text-red-500 text-xs">{errors.telefono}</p>
+)}
+
+
+          <label className="block text-sm font-semibold text-gray-700" htmlFor="checkout-region">Región</label>
+          <select id="checkout-region" value={formData.region || ""}
+            onChange={(e) => {
+              const region = e.target.value;
+              setFormData(prev => ({ ...prev, region, comuna: "", empresa_envio: "" }));
+              setErrors(prev => ({ ...prev, region: "", comuna: "", empresa_envio: "" }));
+            }}
+            className={`w-full p-2 rounded border ${errors.region ? "border-red-500 bg-red-50" : "border-gray-300"}`}>
+            <option value="">Selecciona Región</option>
+            {Object.keys(COMUNAS).map(region => <option key={region} value={region}>{region}</option>)}
+          </select>
+          {errors.region && <p className="text-red-500 text-xs">{errors.region}</p>}
+          <label className="block text-sm font-semibold text-gray-700" htmlFor="checkout-comuna">Comuna</label>
+          <select id="checkout-comuna" value={formData.comuna || ""} disabled={!COMUNAS[formData.region]}
+            onChange={(e) => {
+              setFormData(prev => ({ ...prev, comuna: e.target.value }));
+              setErrors(prev => ({ ...prev, comuna: "" }));
+            }}
+            className={`w-full p-2 rounded border disabled:bg-gray-100 disabled:cursor-not-allowed ${errors.comuna ? "border-red-500 bg-red-50" : "border-gray-300"}`}>
+            <option value="">{formData.region ? "Selecciona Comuna" : "Primero selecciona una Región"}</option>
+            {(COMUNAS[formData.region] || []).map(comuna => <option key={comuna} value={comuna}>{comuna}</option>)}
+          </select>
+          {errors.comuna && <p className="text-red-500 text-xs">{errors.comuna}</p>}
+          <label className="block text-sm font-semibold text-gray-700" htmlFor="checkout-direccion">Dirección de despacho</label>
           <input
-            	placeholder="Dirección exacta (calle, número, casa/depto)"
+            	id="checkout-direccion"
+                placeholder="Dirección exacta (calle, número, casa/depto)"
   		value={formData.direccion || ""}
   		onChange={(e) =>
     		setFormData({ ...formData, direccion: e.target.value })
@@ -782,55 +910,6 @@ window.innerWidth >= 768
 		)}
 
 
-          <input
-		placeholder="Comuna"
-  		value={formData.comuna || ""}
-  		onChange={(e) =>
-    		setFormData({ ...formData, comuna: e.target.value })
-  		}
-  		className={`w-full p-2 rounded border ${errors.comuna ? "border-red-500 bg-red-50" : "border-gray-300"}`}
-		/>
-
-		{errors.comuna && (
-  		<p className="text-red-500 text-xs">{errors.comuna}</p>
-		)}
-
-
-          <select
-           	value={formData.region || ""}
-onChange={(e) =>
-  setFormData({
-    ...formData,
-    region: e.target.value,
-    empresa_envio: ""
-  })
-}
-  		className={`w-full p-2 rounded border ${errors.region ? "border-red-500 bg-red-50" : "border-gray-300"}`}
-		>
-        <option value="">Selecciona Región</option>
-        <option>Región de Arica y Parinacota</option>
-  	    <option>Región de Tarapacá</option>
-  		<option>Región de Antofagasta</option>
-  		<option>Región de Atacama</option>
-  		<option>Región de Coquimbo</option>
-  		<option>Región de Valparaíso</option>
-  		<option>Región Metropolitana de Santiago</option>
-  		<option>Región del Libertador General Bernardo O'Higgins</option>
-  		<option>Región del Maule</option>
-  		<option>Región de Ñuble</option>
-  		<option>Región del Biobío</option>
-  		<option>Región de La Araucanía</option>
-  		<option>Región de Los Ríos</option>
-  		<option>Región de Los Lagos</option>
-  		<option>Región de Aysén del General Carlos Ibáñez del Campo</option>
-	
-          </select>
-
-{errors.region && (
-  <p className="text-red-500 text-xs">
-    {errors.region}
-  </p>
-)}
 	{/* 🚚 EMPRESA DE ENVÍO POR PAGAR */}
 {formData.region &&
   ![
@@ -882,49 +961,6 @@ onChange={(e) =>
       )}
 
     </div>
-)}
-
-	   <input
-  		placeholder="Correo electrónico"
-  		value={formData.correo || ""}
-  		onChange={(e) =>
-    		setFormData({ ...formData, correo: e.target.value })
-  		}
-  		className={`w-full p-2 rounded border ${
-    		errors.correo ? "border-red-500 bg-red-50" : "border-gray-300"
-  		}`}
-		/>
-
-		{errors.correo && (
-  		<p className="text-red-500 text-xs">{errors.correo}</p>
-		)}
-
-	<input
-  placeholder="+56 9 1234 5678"
-  value={formData.telefono || ""}
-  onChange={(e) => {
-    let value = e.target.value;
-
-    // Quitar todo lo que no sea número o +
-    value = value.replace(/[^\d+]/g, "");
-
-    // Si no empieza con +56 → lo agregamos
-    if (!value.startsWith("+56")) {
-      value = "+56" + value.replace("+", "").replace(/^56/, "");
-    }
-
-    setFormData({
-      ...formData,
-      telefono: value
-    });
-  }}
-  className={`w-full p-2 rounded border ${
-    errors.telefono ? "border-red-500 bg-red-50" : "border-gray-300"
-  }`}
-/>
-
-{errors.telefono && (
-  <p className="text-red-500 text-xs">{errors.telefono}</p>
 )}
 
           <textarea
