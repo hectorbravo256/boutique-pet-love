@@ -38,7 +38,20 @@ const shipping = aplicaEnvio ? 3500 : 0;
 const totalFinal = total + shipping;
 
 const handleMercadoPago = async () => {
-  alert("ENTORNO TEST: pagos deshabilitados");
+  try {
+    const response = await fetch("/.netlify/functions/validate-quote", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({region:formData.region,items:cart.map(item=>({id:Number(item.id),qty:Number(item.qty),price:Number(item.price)}))})
+    });
+    const data = await response.json();
+    if (!response.ok || data.test !== true || data.payment_enabled !== false) {
+      alert("TEST: " + (data.error || "No se pudo validar el pedido"));
+      return;
+    }
+    alert("TEST: validación de servidor aprobada. Total " + data.total.toLocaleString("es-CL") + " CLP. Pagos y ventas deshabilitados.");
+  } catch {
+    alert("TEST: no se pudo validar el pedido. No se generó ningún pago.");
+  }
 };
 
 const increaseQty = (index) => {
