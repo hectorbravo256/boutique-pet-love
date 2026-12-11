@@ -1,3 +1,4 @@
+import { formatShippingCarrier } from "../utils/shippingCarrier.js";
 import React, {
     useState
 } from "react";
@@ -1819,8 +1820,8 @@ const totalCharged =
                                                 Empresa de envío
                                             </p>
 
-                                            <p className="mt-1 text-sm font-semibold uppercase text-gray-900">
-                                                {order.empresa_envio ||
+                                            <p className="mt-1 text-sm font-semibold text-gray-900">
+                                                {formatShippingCarrier(order.empresa_envio?.toUpperCase()) ||
                                                     "-"}
                                             </p>
 

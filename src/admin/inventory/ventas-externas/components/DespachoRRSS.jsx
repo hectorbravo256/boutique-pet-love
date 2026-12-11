@@ -404,7 +404,7 @@ export default function DespachoRRSS({
                                 </option>
 
                                 <option value="bluexpress">
-                                    BLUEXPRESS
+                                    Blue Express
                                 </option>
 
                             </select>

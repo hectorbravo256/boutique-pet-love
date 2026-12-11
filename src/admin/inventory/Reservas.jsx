@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { supabase } from "../../supabaseClient";
 import AdminCard from "../components/AdminCard";
+import { formatShippingCarrier, formatShippingMessage } from "../../utils/shippingCarrier.js";
 
 const MONEDA = new Intl.NumberFormat("es-CL", {
   style: "currency",
@@ -344,7 +345,7 @@ export default function Reservas() {
     console.error(err);
 
     setError(
-      err?.message ||
+      formatShippingMessage(err?.message) ||
         "Ocurrió un error al registrar el abono."
     );
   } finally {
@@ -432,7 +433,7 @@ async function convertirReserva() {
     console.error(err);
 
     setMensajeConversion(
-      err?.message ||
+      formatShippingMessage(err?.message) ||
         "Ocurrió un error al convertir la reserva."
     );
   } finally {
@@ -643,7 +644,7 @@ function limpiarFormularioAbono() {
       envioPorPagar &&
       !["starken", "bluexpress"].includes(empresaEnvio)
     ) {
-      return "Para envío por pagar debes seleccionar STARKEN o BLUEXPRESS.";
+      return "Para envío por pagar debes seleccionar STARKEN o Blue Express.";
     }
 
     if (!envioPorPagar && empresaEnvio !== "paket") {
@@ -729,7 +730,7 @@ function limpiarFormularioAbono() {
     } catch (err) {
       console.error(err);
       setError(
-        err?.message ||
+        formatShippingMessage(err?.message) ||
           "Ocurrió un error al crear la reserva."
       );
     } finally {
@@ -1377,7 +1378,7 @@ function estadoClasses(estado) {
                     }`}
                   >
                     <div className="font-semibold text-gray-800">
-                      BLUEXPRESS
+                      Blue Express
                     </div>
 
                     <div className="mt-1 text-sm text-gray-500">
@@ -1392,7 +1393,7 @@ function estadoClasses(estado) {
 
                 <div className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
                   {envioPorPagar
-                    ? `El cliente pagará directamente el envío a ${empresaEnvio.toUpperCase()} al recibir el pedido.`
+                    ? `El cliente pagará directamente el envío a ${formatShippingCarrier(empresaEnvio.toUpperCase())} al recibir el pedido.`
                     : "El costo de despacho PAKET de $3.500 se suma al total de la reserva."}
                 </div>
               </div>
@@ -1961,8 +1962,8 @@ function estadoClasses(estado) {
                     Empresa
                   </span>
 
-                  <span className="font-semibold uppercase text-gray-800">
-                    {reservaSeleccionada.empresa_envio}
+                  <span className="font-semibold text-gray-800">
+                    {formatShippingCarrier(reservaSeleccionada.empresa_envio?.toUpperCase())}
                   </span>
                 </div>
 

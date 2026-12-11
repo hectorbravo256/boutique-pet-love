@@ -1,3 +1,4 @@
+import { formatShippingCarrier } from "../../../utils/shippingCarrier.js";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -645,7 +646,7 @@ const exportExcel = ({
                         ),
 
                     "Empresa envío":
-                        order?.empresa_envio ||
+                        formatShippingCarrier(order?.empresa_envio) ||
                         "-",
 
                     "Envío por pagar":
@@ -923,7 +924,7 @@ const exportExcel = ({
                         "-",
 
                     "Empresa envío":
-                        order?.empresa_envio ||
+                        formatShippingCarrier(order?.empresa_envio) ||
                         "-",
 
                     "Costo envío":
@@ -1732,7 +1733,7 @@ const exportPDF = ({
 
             doc.text(
                 `Empresa envío: ${
-                    order?.empresa_envio ||
+                    formatShippingCarrier(order?.empresa_envio) ||
                     "-"
                 }`,
                 14,
