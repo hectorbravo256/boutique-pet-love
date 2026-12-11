@@ -1,3 +1,4 @@
+import { formatShippingCarrier, BLUE_EXPRESS_NAME } from "../utils/shippingCarrier.js";
 import {
   useEffect,
   useMemo,
@@ -535,12 +536,12 @@ await cargarPedidos();
     if (
       (esRRSS || esOnline) &&
       envioPorPagar &&
-      empresaEnvio === "bluexpress"
+      formatShippingCarrier(empresaEnvio) === BLUE_EXPRESS_NAME
     ) {
 
       return {
         tipo: "bluexpress",
-        nombre: "BLUEXPRESS",
+        nombre: "Blue Express",
         icono: "🚚",
         clase:
           "bg-blue-100 text-blue-700"
@@ -620,14 +621,12 @@ await cargarPedidos();
 
 
     if (
-      observacion.includes(
-        "bluexpress"
-      )
+      /\b(?:bluexpress|blue\s*express)\b/i.test(observacion)
     ) {
 
       return {
         tipo: "bluexpress",
-        nombre: "BLUEXPRESS",
+        nombre: "Blue Express",
         icono: "🚚",
         clase:
           "bg-blue-100 text-blue-700"
@@ -1409,7 +1408,7 @@ await cargarPedidos();
                   )
                 }
               >
-                🚚 BLUEXPRESS ({cantidadBluexpress})
+                🚚 Blue Express ({cantidadBluexpress})
               </FiltroBtn>
 
 

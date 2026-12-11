@@ -300,7 +300,7 @@ const mensajeEnvio = formData.region
       ? `Envío por pagar — ${
           formData.empresa_envio === "starken"
             ? "STARKEN"
-            : "BLUEXPRESS"
+            : "Blue Express"
         }`
       : "Selecciona una empresa de envío"
   : "Selecciona tu región";
@@ -939,7 +939,7 @@ window.innerWidth >= 768
         </option>
 
         <option value="bluexpress">
-          BLUEXPRESS
+          Blue Express
         </option>
       </select>
 

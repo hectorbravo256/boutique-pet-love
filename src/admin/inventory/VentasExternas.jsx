@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import { supabase } from "../../supabaseClient";
+import { formatShippingMessage } from "../../utils/shippingCarrier.js";
 import AdminCard from "../components/AdminCard";
 import CanalVentaSelector from "./ventas-externas/components/CanalVentaSelector";
 import ClienteForm from "./ventas-externas/components/ClienteForm";
@@ -693,7 +694,7 @@ const validarFormulario = () => {
             console.error(err);
 
             setError(
-                err.message ||
+                formatShippingMessage(err.message) ||
                 "No fue posible registrar la venta."
             );
 
