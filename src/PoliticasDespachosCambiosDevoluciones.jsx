@@ -63,9 +63,9 @@ export default function PoliticasDespachosCambiosDevoluciones() {
             </div>
             <h3 className="font-bold text-gray-900">PAKET — $3.500 por pedido</h3>
             <p>Ofrecemos despacho mediante PAKET en la Región Metropolitana y en comunas con cobertura de las regiones de Valparaíso y O’Higgins. <strong>La cobertura en Valparaíso y O’Higgins se valida según la comuna de destino.</strong></p>
-            <p>Si una comuna no tiene cobertura PAKET, contactaremos al cliente para ofrecer el despacho mediante Starken o Bluexpress, bajo modalidad por pagar. Informaremos y acordaremos previamente cualquier ajuste del costo de transporte, incluida la devolución de un cobro PAKET que no corresponda.</p>
+            <p>Si una comuna no tiene cobertura PAKET, contactaremos al cliente para ofrecer el despacho mediante Starken o Blue Express, bajo modalidad por pagar. Informaremos y acordaremos previamente cualquier ajuste del costo de transporte, incluida la devolución de un cobro PAKET que no corresponda.</p>
             <h3 className="font-bold text-gray-900">Agencias de transporte — Envíos por pagar</h3>
-            <p>Para las demás regiones y comunas sin cobertura PAKET, coordinamos el despacho con Starken o Bluexpress. El cliente paga el transporte de acuerdo con las tarifas y condiciones de la empresa seleccionada.</p>
+            <p>Para las demás regiones y comunas sin cobertura PAKET, coordinamos el despacho con Starken o Blue Express. El cliente paga el transporte de acuerdo con las tarifas y condiciones de la empresa seleccionada.</p>
             
           </Section>
 
@@ -94,7 +94,7 @@ export default function PoliticasDespachosCambiosDevoluciones() {
               </div>
             </div>
             <p>Este calendario representa la programación habitual, <strong>siempre que los días indicados estén habilitados y no correspondan a feriados o cierres operativos</strong>. La fecha exacta se informa en el checkout según el calendario vigente.</p>
-            <p>La <strong>fecha de despacho programado</strong> indica cuándo Boutique Pet Love entregará el pedido al transportista; <strong>no es la fecha de entrega al domicilio</strong>. Los plazos de transporte dependen del destino, la empresa y sus condiciones operativas. Los envíos por Starken o Bluexpress se coordinan según su operación.</p>
+            <p>La <strong>fecha de despacho programado</strong> indica cuándo Boutique Pet Love entregará el pedido al transportista; <strong>no es la fecha de entrega al domicilio</strong>. Los plazos de transporte dependen del destino, la empresa y sus condiciones operativas. Los envíos por Starken o Blue Express se coordinan según su operación.</p>
             <h3 className="font-bold text-gray-900">Información requerida para el envío</h3>
             <p>El cliente debe ingresar nombre y apellido, <strong>RUT</strong>, dirección completa y exacta, comuna, región, teléfono y correo electrónico. Es importante revisar que todos los datos sean correctos y completos para evitar retrasos o inconvenientes.</p>
             <p>Si es necesario gestionar un nuevo envío por datos erróneos proporcionados por el cliente, informaremos previamente los costos adicionales que correspondan. Esto no limita los derechos que la ley reconozca al consumidor.</p>
@@ -108,7 +108,7 @@ export default function PoliticasDespachosCambiosDevoluciones() {
             <p>Si la nueva talla o prenda autorizada tiene un precio superior al originalmente pagado, se cobrará la diferencia, además de los costos de transporte aplicables al cambio voluntario.</p>
             <h3 className="font-bold text-gray-900">Costos de transporte por cambios voluntarios</h3>
             <p><strong>PAKET:</strong> el cliente asume el costo de despacho de la nueva prenda. La devolución de la prenda original se coordinará previamente y cualquier costo de ese traslado se informará y acordará antes de gestionarlo.</p>
-            <p><strong>Starken o Bluexpress:</strong> el cliente asume el costo de devolver la prenda original a una sucursal de la agencia de transporte previamente acordada con Boutique Pet Love. Una vez recibida y revisada, la nueva prenda se enviará por pagar, a cargo del cliente.</p>
+            <p><strong>Starken o Blue Express:</strong> el cliente asume el costo de devolver la prenda original a una sucursal de la agencia de transporte previamente acordada con Boutique Pet Love. Una vez recibida y revisada, la nueva prenda se enviará por pagar, a cargo del cliente.</p>
             <h3 className="font-bold text-gray-900">Errores atribuibles a Boutique Pet Love</h3>
             <div className="rounded-2xl border border-green-200 bg-green-50 p-4">
               <p>Si enviamos por error una talla, modelo o producto distinto al comprado, <strong>Boutique Pet Love asumirá los costos de devolución o recuperación de la prenda incorrecta y el despacho de la prenda correcta</strong>, sin costo adicional para el cliente.</p>
