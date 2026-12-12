@@ -12,6 +12,7 @@ export default function Product() {
 
   
   const [product, setProduct] = useState(null);
+  const [productLoading, setProductLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [qty, setQty] = useState(1);
@@ -201,6 +202,9 @@ const prevImage = () => {
 
   /* ================= CARGA DATOS ================= */
   useEffect(() => {
+    let cancelled = false;
+    setProductLoading(true);
+    setProduct(null);
     const cargar = async () => {
       const { data } = await supabase
         .from("products")
@@ -210,6 +214,7 @@ const prevImage = () => {
           product_images (*)
         `)
         .eq("slug", slug)
+        .eq("active", true)
         .order("sort_order", {
   foreignTable: "product_images",
   ascending: true
@@ -217,7 +222,9 @@ const prevImage = () => {
 .single();
       
 
+      if (cancelled) return;
       setProduct(data);
+      setProductLoading(false);
 
       if (window.gtag && data) {
   window.gtag("event", "view_item", {
@@ -234,6 +241,7 @@ const prevImage = () => {
     };
 
     cargar();
+    return () => { cancelled = true; };
   }, [slug]);
 
   useEffect(() => {
@@ -276,6 +284,17 @@ const prevImage = () => {
     setSelectedVariant(chosen);
     setQty(1);
   }, [product, requestedVariant]);
+
+  if (!product && !productLoading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-pink-50 p-6 text-center">
+        <Helmet><title>Producto no disponible | Boutique Pet Love</title><meta name="robots" content="noindex" /></Helmet>
+        <h1 className="text-2xl font-bold text-slate-800">Producto no disponible</h1>
+        <p className="text-slate-600">Este producto ya no está disponible en nuestra tienda.</p>
+        <a href="/" className="rounded-full bg-pink-500 text-white px-6 py-3 font-bold">Volver a la tienda</a>
+      </div>
+    );
+  }
 
   if (!product) {
   return (

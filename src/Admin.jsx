@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { supabase } from "./supabaseClient";
+import { archiveProduct } from "./admin/services/archiveProduct.js";
 
 import {
   LineChart,
@@ -32,6 +33,7 @@ export default function Admin() {
       product_variants (*),
       product_images (*)
     `)
+    .is("archived_at", null)
     .order("name", { ascending: true });
 
   setProductosFull(data || []);
@@ -1088,18 +1090,15 @@ onChange={async (e) => {
 
 		  <button
 onClick={async () => {
-  if (!confirm("¿Eliminar producto?")) return;
-
-  // 🔥 eliminar UI primero
-  setProductosFull(prev =>
-    prev.filter(prod => prod.id !== p.id)
-  );
-
-  await supabase.from("product_variants").delete().eq("product_id", p.id);
-  await supabase.from("product_images").delete().eq("product_id", p.id);
-  await supabase.from("products").delete().eq("id", p.id);
-
-  showToast("🗑 Producto eliminado");
+  if (!confirm("¿Retirar este producto del catálogo? Se conservará el historial.")) return;
+  try {
+    await archiveProduct(supabase, p.id);
+    setProductosFull(prev => prev.filter(prod => prod.id !== p.id));
+    showToast("Producto retirado del catálogo");
+  } catch (error) {
+    console.error(error);
+    showToast("No se pudo retirar el producto");
+  }
 }}
   style={{
     background: "linear-gradient(135deg, #ef4444, #b91c1c)",

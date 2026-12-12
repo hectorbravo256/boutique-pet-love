@@ -100,6 +100,10 @@ if (!formData.telefono || formData.telefono.length < 8) {
     });
 
     const data = await res.json();
+    if (!res.ok || !data.init_point) {
+      alert(data.error || "No fue posible iniciar el pago.");
+      return;
+    }
 
 // 🔥 GUARDAR PEDIDO (CLAVE)
 localStorage.setItem(

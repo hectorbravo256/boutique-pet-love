@@ -15,6 +15,7 @@ export default function ProductoDetalle() {
   const {
 
   producto,
+  productoError,
   setProducto,
 
   categories,
@@ -65,7 +66,8 @@ export default function ProductoDetalle() {
 
     return (
       <div style={{ padding: 30 }}>
-        Cargando...
+        {productoError || "Cargando..."}
+        {productoError && <Link to="/admin/productos" className="block mt-4 text-pink-600 font-bold">← Volver a productos</Link>}
       </div>
     );
 

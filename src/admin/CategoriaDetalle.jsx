@@ -40,7 +40,8 @@ export default function CategoriaDetalle() {
       count: "exact",
       head: true
     })
-    .eq("category", data.name);
+    .eq("category", data.name)
+    .is("archived_at", null);
 
 setTotalProducts(count || 0);
 

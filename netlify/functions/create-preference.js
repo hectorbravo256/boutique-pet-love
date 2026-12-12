@@ -1,4 +1,7 @@
 import { MercadoPagoConfig, Preference } from "mercadopago";
+import WebSocket from "ws";
+import { createClient } from "@supabase/supabase-js";
+import { checkCartAvailability } from "./utils/cartAvailability.mjs";
 
 const client = new MercadoPagoConfig({
   accessToken: process.env.MP_ACCESS_TOKEN,
@@ -12,6 +15,18 @@ export const handler = async (event) => {
       return {
         statusCode: 400,
         body: JSON.stringify({ error: "No hay items" }),
+      };
+    }
+
+    globalThis.WebSocket ||= WebSocket;
+    const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      realtime: { enabled: false },
+    });
+    if (!await checkCartAvailability(db, body.items)) {
+      return {
+        statusCode: 409,
+        body: JSON.stringify({ error: "Uno o más productos ya no están disponibles. Retíralos del carrito y vuelve a intentarlo." }),
       };
     }
 

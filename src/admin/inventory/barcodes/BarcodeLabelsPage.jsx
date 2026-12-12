@@ -20,7 +20,7 @@ export default function BarcodeLabelsPage() {
     let mounted = true;
     (async () => {
       setLoading(true);
-      const { data, error: err } = await supabase.from('products').select('id,name,category,active,product_variants(id,size,price,stock,sku,barcode)').order('name');
+      const { data, error: err } = await supabase.from('products').select('id,name,category,active,product_variants(id,size,price,stock,sku,barcode)').is('archived_at', null).order('name');
       if (!mounted) return;
       if (err) setError(err.message);
       else setProducts(data || []);

@@ -378,8 +378,10 @@ const { data: stockDB } =
     .select(`
       product_id,
       size,
-      stock
-    `);
+      stock,
+      products!inner(active)
+    `)
+    .eq("products.active", true);
 
     setStockDB(stockDB || []);
   };

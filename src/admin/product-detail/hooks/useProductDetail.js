@@ -30,6 +30,7 @@ from "../../services/imageService";
 export default function useProductDetail(id) {
 
     const [producto, setProducto] = useState(null);
+    const [productoError, setProductoError] = useState(null);
 
   const [categories, setCategories] =
   useState([]);
@@ -68,11 +69,15 @@ useEffect(() => {
   
     const cargarProducto = async () => {
 
-    const { data } =
-  await getProductById(id);
-
-
-    if (!data) return;
+    setProductoError(null);
+    const { data, error } = await getProductById(id);
+    if (error || !data) {
+      setProducto(null);
+      setProductoError(error?.code === "PGRST116" || !error
+        ? "Producto retirado o no encontrado."
+        : "No se pudo cargar el producto.");
+      return;
+    }
 
     if (!data.slug) {
 
@@ -545,6 +550,7 @@ const updates =
 return {
 
   producto,
+  productoError,
   setProducto,
 
   categories,

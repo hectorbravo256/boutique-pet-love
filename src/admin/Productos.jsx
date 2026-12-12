@@ -47,6 +47,8 @@ const [productosFull, setProductosFull] =
 
   const [toast, setToast] =
     useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const [
   deleteModal,
@@ -427,7 +429,8 @@ useEffect(() => {
   open={deleteModal}
 
   onClose={() => {
-
+    if (deleting) return;
+    setDeleteError("");
     setDeleteModal(false);
 
     setProductoEliminar(null);
@@ -441,9 +444,10 @@ useEffect(() => {
     text-slate-600
     leading-relaxed
   ">
-    ¿Seguro que deseas
-    eliminar este producto?
+    ¿Seguro que deseas retirar <strong>{productoEliminar?.name}</strong> del catálogo?
+    El producto y sus tallas dejarán de estar disponibles, pero se conservará el historial de inventario y ventas.
   </p>
+  {deleteError && <p role="alert" className="mt-3 text-sm text-red-600">{deleteError}</p>}
 
   <div className="
     flex
@@ -454,8 +458,9 @@ useEffect(() => {
   ">
 
     <button
+      disabled={deleting}
       onClick={() => {
-
+        setDeleteError("");
         setDeleteModal(false);
 
         setProductoEliminar(null);
@@ -480,29 +485,24 @@ useEffect(() => {
     </button>
 
     <button
+      disabled={deleting}
       onClick={async () => {
-
-        if (!productoEliminar)
-          return;
-
-await ProductService.deleteProduct(productoEliminar.id);
-
-        setProductosFull(prev =>
-          prev.filter(
-            prod =>
-              prod.id !==
-              productoEliminar.id
-          )
-        );
-
-        showToast(
-          "Producto eliminado"
-        );
-
-        setDeleteModal(false);
-
-        setProductoEliminar(null);
-
+        if (!productoEliminar || deleting) return;
+        setDeleting(true);
+        setDeleteError("");
+        try {
+          await ProductService.deleteProduct(productoEliminar.id);
+          setProductosFull(prev => prev.filter(prod => prod.id !== productoEliminar.id));
+          showToast("Producto retirado del catálogo");
+          setDeleteModal(false);
+          setProductoEliminar(null);
+          await reload();
+        } catch (error) {
+          console.error("Error retirando producto:", error);
+          setDeleteError("No se pudo retirar el producto: " + (error.message || "Error desconocido"));
+        } finally {
+          setDeleting(false);
+        }
       }}
 
       className="
@@ -525,7 +525,7 @@ await ProductService.deleteProduct(productoEliminar.id);
         transition-all
       "
     >
-      Eliminar
+      {deleting ? "Retirando..." : "Eliminar"}
     </button>
 
   </div>

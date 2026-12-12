@@ -11,6 +11,7 @@ export async function getProductById(id) {
         product_images (*)
       `)
       .eq("id", id)
+      .is("archived_at", null)
       .order("sort_order", {
   foreignTable: "product_images",
   ascending: true
@@ -42,6 +43,7 @@ export async function updateProductField(
   .update({
     [campo]: valor
   })
-  .eq("id", id);
+  .eq("id", id)
+  .is("archived_at", null);
 
 }

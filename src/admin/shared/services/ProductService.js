@@ -1,5 +1,6 @@
 import BaseService from "@/admin/shared/services/BaseService";
 import ApiClient from "@/admin/shared/api/ApiClient";
+import { archiveProduct } from "../../services/archiveProduct.js";
 
 class ProductService extends BaseService {
 
@@ -19,6 +20,7 @@ class ProductService extends BaseService {
                 product_images(*)
             `)
 
+            .is("archived_at", null)
             .order("created_at", {
                 ascending: false
             });
@@ -42,6 +44,7 @@ class ProductService extends BaseService {
                 product_images(*)
             `)
 
+            .is("archived_at", null)
             .order("sort_order", {
                 foreignTable: "product_images",
                 ascending: true
@@ -58,23 +61,8 @@ class ProductService extends BaseService {
     }
 
     async deleteProduct(productId) {
-
-    await ApiClient.db
-        .from("product_variants")
-        .delete()
-        .eq("product_id", productId);
-
-    await ApiClient.db
-        .from("product_images")
-        .delete()
-        .eq("product_id", productId);
-
-    await ApiClient.db
-        .from("products")
-        .delete()
-        .eq("id", productId);
-
-}
+        return archiveProduct(ApiClient.db, productId);
+    }
 
 }
 

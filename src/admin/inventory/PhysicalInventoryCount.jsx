@@ -170,7 +170,7 @@ const loadSession = async id => {
     let active = true;
     (async () => {
       try {
-        const { data, error: e } = await supabase.from("products").select("category");
+        const { data, error: e } = await supabase.from("products").select("category").is("archived_at", null);
         if (e) throw e;
         if (active) setCategories([...new Set((data || []).map(p => p.category).filter(Boolean))].sort());
         await loadSessions();
