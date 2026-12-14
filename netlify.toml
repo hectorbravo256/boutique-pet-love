@@ -1,3 +1,5 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build.environment]
   NODE_VERSION = "20"
 
@@ -7,6 +9,10 @@
 
 [functions]
   directory = "netlify/functions"
+
+# Bundle the ESM cart validation helper into the payment function.
+[functions."create-preference"]
+  node_bundler = "esbuild"
 
 [[redirects]]
   from = "/google-shopping.xml"
