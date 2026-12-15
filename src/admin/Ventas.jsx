@@ -22,6 +22,7 @@ import { formatearFechaHoraChile } from "./utils/fechaChile";
 
 export default function Ventas() {
 
+  const [ordersError,setOrdersError]=useState("");
   const [orders, setOrders] =
     useState([]);
 
@@ -69,49 +70,30 @@ export default function Ventas() {
 
 
   const cargarPedidos = async () => {
-
     try {
-
-      const res =
-        await fetch(
-          "/.netlify/functions/get-orders"
-        );
-
-      if (!res.ok) {
-
-        console.error(
-          "Error Netlify:",
-          res.status
-        );
-
-        setOrders([]);
-
-        return;
-
-      }
-
-      const data =
-        await res.json();
-
-      setOrders(
-        Array.isArray(data)
-          ? data
-          : []
-      );
-
+      const readAll = async (table) => {
+        const rows=[];
+        for(let offset=0;;offset+=500){
+          const {data,error}=await supabase.from(table).select("*").order("created_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499);
+          if(error) throw error;
+          rows.push(...data);
+          if(data.length<500) return rows;
+        }
+      };
+      const [data,exchanges]=await Promise.all([readAll("orders"),readAll("sale_exchanges")]);
+      setOrders(data.map(o=>{
+        const changes=exchanges.filter(e=>String(e.order_id)===String(o.id));
+        const pending=changes.filter(e=>e.payment_status==="pending" && Number(e.additional_payment)>0);
+        const paid=changes.filter(e=>e.payment_status==="paid").reduce((a,e)=>a+Number(e.additional_payment||0),0);
+        const change=pending[0]||changes[0];
+        return {...o,items:Array.isArray(o.items)?o.items:[],total:Number(o.total||0),total_cobrado:Number(o.total||0)+paid,adicional_cambio:changes.reduce((a,e)=>a+Number(e.additional_payment||0),0),cambio_id:change?.id||null,estado_pago_cambio:pending.length?"pending":paid>0?"paid":"not_required",medio_pago_cambio:change?.payment_method||null,fecha_cambio:change?.created_at||null,estado:String(o.estado||"pendiente").toLowerCase()};
+      }));
+      setOrdersError("");
     } catch (err) {
-
-      console.error(
-        "Error cargando pedidos:",
-        err
-      );
-
       setOrders([]);
-
+      setOrdersError("No fue posible cargar los pedidos. Verifica tus permisos o vuelve a ingresar.");
     }
-
   };
-
 
   // ============================================================
   // DEBOUNCE
@@ -243,118 +225,11 @@ const formatearFechaHora = (valor) => {
   // CAMBIAR ESTADO
   // ============================================================
 
-  const cambiarEstado =
-    async (id) => {
-
-      try {
-
-        const resPedido =
-          await fetch(
-            "/.netlify/functions/get-orders"
-          );
-
-        const pedidos =
-          await resPedido.json();
-
-        const pedido =
-          (
-            Array.isArray(pedidos)
-              ? pedidos
-              : []
-          ).find(
-            p => p.id === id
-          );
-
-        if (!pedido) {
-
-          alert(
-            "Pedido no encontrado"
-          );
-
-          return;
-
-        }
-
-        if (
-          pedido.estado ===
-          "enviado"
-        ) {
-
-          alert(
-            "Ya fue enviado"
-          );
-
-          return;
-
-        }
-
-
-        const response =
-          await fetch(
-            "/.netlify/functions/update-order",
-            {
-              method: "POST",
-
-              headers: {
-                "Content-Type":
-                  "application/json",
-              },
-
-              body: JSON.stringify({
-                id,
-                estado: "enviado",
-              }),
-            }
-          );
-
-
-        if (!response.ok) {
-
-          alert(
-            "No fue posible actualizar el estado."
-          );
-
-          return;
-
-        }
-
-
-        setOrders(prev =>
-
-          (
-            Array.isArray(prev)
-              ? prev
-              : []
-          ).map(o =>
-
-            o.id === id
-
-              ? {
-                  ...o,
-                  estado: "enviado"
-                }
-
-              : o
-
-          )
-
-        );
-
-      } catch (err) {
-
-        console.error(
-          "Error cambiando estado:",
-          err
-        );
-
-        alert(
-          "Ocurrió un error al actualizar el pedido."
-        );
-
-      }
-
-    };
-
+  const cambiarEstado = async (id) => {
+    const {error}=await supabase.rpc("bpl_mark_order_sent",{p_order_id:id});
+    if(error){alert(error.message||"No fue posible actualizar el pedido.");return;}
+    await cargarPedidos();
+  };
 
   // ============================================================
   // REGISTRAR PAGO ADICIONAL DEL CAMBIO
@@ -997,7 +872,7 @@ await cargarPedidos();
       via-white
       to-[#fdf2f8]
     ">
-
+      {ordersError && <p role="alert" className="mb-4 text-red-700">{ordersError}</p>}
 
       <div className="
         relative
@@ -2240,6 +2115,7 @@ await cargarPedidos();
                                     <button
                                       type="button"
 
+                                      disabled
                                       onClick={() => {
                                         setPagoCambio(o);
                                         setMedioPagoCambio("");
@@ -2258,7 +2134,7 @@ await cargarPedidos();
                                         transition-all
                                       "
                                     >
-                                      💳 Registrar pago
+                                      💳 Registrar pago (pendiente de validación)
                                     </button>
 
                                   )
@@ -2346,6 +2222,8 @@ await cargarPedidos();
 
 
                     <button
+                      disabled
+                      title="Cambios en revisión de seguridad TEST"
                       onClick={() =>
                         setVentaCambio(o)
                       }
@@ -2366,7 +2244,7 @@ await cargarPedidos();
                         duration-300
                       "
                     >
-                      ↔️ Gestionar cambio
+                      ↔️ Gestionar cambio (pendiente de validación)
                     </button>
 
 

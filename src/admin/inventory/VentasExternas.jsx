@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import {
     useEffect,
     useMemo,
+    useRef,
     useState
 } from "react";
 
@@ -32,6 +33,8 @@ import {
 
 export default function VentasExternas() {
 
+    const saleInFlight = useRef(false);
+    const saleRequest = useRef(null);
     const [productos, setProductos] = useState([]);
     const [ventas, setVentas] = useState([]);
 
@@ -117,52 +120,22 @@ export default function VentasExternas() {
     ===================================================== */
 
     const cargarProductos = async () => {
-
-        
-const { data, error } = await supabase
-    .from("products")
-    .select(`
-        id,
-        name,
-        category,
-        active,
-        product_images (
-            url,
-            sort_order
-        ),
-        product_variants (
-            id,
-            size,
-            price,
-            stock,
-            sku,
-            barcode
-        )
-    `)
-    .eq("active", true)
-    .order("name")
-    .order("sort_order", {
-        referencedTable: "product_images",
-        ascending: true
-    });
-
-        if (error) {
-
-            console.error(error);
-
-            setError(
-                "No fue posible cargar los productos."
-            );
-
-            return;
-
-        }
-
-        setProductos(data || []);
-        setLoading(false);
-
+        try {
+            const {data, error} = await supabase.from("products").select("id,name,category,active,product_images(url,sort_order)").eq("active",true).order("name").order("sort_order",{referencedTable:"product_images",ascending:true});
+            if (error) throw error;
+            const variants = [];
+            for (let offset=0;;offset+=500) {
+                const {data: rows,error: err}=await supabase.rpc("bpl_inventory_variants").order("id").range(offset,offset+499);
+                if (err) throw err;
+                variants.push(...rows);
+                if (rows.length<500) break;
+            }
+            setProductos((data||[]).map(p=>({...p,product_variants:variants.filter(v=>String(v.product_id)===String(p.id))})));
+        } catch (err) {
+            setProductos([]);
+            setError("No fue posible cargar los productos. Verifica tus permisos.");
+        } finally { setLoading(false); }
     };
-
 
     /* =====================================================
        CARGAR HISTORIAL DE VENTAS EXTERNAS
@@ -559,6 +532,8 @@ const validarFormulario = () => {
             return;
         }
     
+        if (saleInFlight.current) return;
+        saleInFlight.current = true;
         setGuardando(true);
 
 
@@ -574,13 +549,7 @@ const validarFormulario = () => {
                 }));
 
 
-            const {
-                data,
-                error
-            } =
-                await supabase.rpc(
-                    "registrar_venta_externa",
-                    {
+            const payload = {
                         p_tipo_venta:
                             tipoVenta,
 
@@ -611,8 +580,7 @@ const validarFormulario = () => {
                         p_medio_pago:
                             medioPago,
                         
-                        p_vendedor:
-                            "Administrador",
+
                         
                         p_direccion:
                             esVentaRRSS
@@ -643,8 +611,10 @@ const validarFormulario = () => {
                             esVentaRRSS
                                 ? envioPorPagar
                                 : false
-                    }
-                );
+                    };
+            const fingerprint=JSON.stringify(payload);
+            if (!saleRequest.current || saleRequest.current.fingerprint!==fingerprint) saleRequest.current={fingerprint,id:crypto.randomUUID()};
+            const {data,error}=await supabase.rpc("bpl_register_external_sale",{...payload,p_request_id:saleRequest.current.id});
 
             if (error) {
 
@@ -661,6 +631,7 @@ const validarFormulario = () => {
                 `Venta #${resultado.numero_venta} registrada correctamente.`
             );
 
+            saleRequest.current=null;
             /* Limpiar formulario */
 
             setCliente({
@@ -700,6 +671,7 @@ const validarFormulario = () => {
 
         } finally {
 
+            saleInFlight.current=false;
             setGuardando(false);
 
         }
