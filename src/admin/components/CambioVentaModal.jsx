@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
 
 export default function CambioVentaModal({
@@ -6,6 +6,8 @@ export default function CambioVentaModal({
   onClose,
   onSuccess,
 }) {
+  const inFlight=useRef(false);
+  const request=useRef(null);
   const [variantes, setVariantes] = useState([]);
 
   const [productoDevuelto, setProductoDevuelto] =
@@ -55,40 +57,19 @@ export default function CambioVentaModal({
 
   const cargarVariantes = async () => {
     setCargandoVariantes(true);
-
-    const { data, error } = await supabase
-      .from("product_variants")
-      .select(`
-        id,
-        product_id,
-        size,
-        stock,
-        price,
-        products (
-          name
-        )
-      `)
-      .order("product_id")
-      .order("size");
-
-    if (error) {
-      console.error(
-        "Error cargando variantes:",
-        error
-      );
-
-      alert(
-        "No fue posible cargar las variantes de productos."
-      );
-
+    try {
+      const [products, variants] = await Promise.all([
+        supabase.from("products").select("id,name,active").order("id"),
+        (async()=>{const rows=[];for(let offset=0;;offset+=500){const {data,error}=await supabase.rpc("bpl_inventory_variants").order("id").range(offset,offset+499);if(error)throw error;rows.push(...data);if(data.length<500)return rows;}})()
+      ]);
+      if(products.error) throw products.error;
+      const map=new Map(products.data.map(p=>[String(p.id),p]));
+      setVariantes(variants.map(v=>({...v,products:map.get(String(v.product_id))})));
+    } catch(error) {
+      alert("No fue posible cargar las variantes de productos.");
       setVariantes([]);
-    } else {
-      setVariantes(data || []);
-    }
-
-    setCargandoVariantes(false);
+    } finally {setCargandoVariantes(false);}
   };
-
 
   // ============================================================
   // VARIANTES QUE REALMENTE PERTENECEN A LA VENTA
@@ -205,7 +186,7 @@ export default function CambioVentaModal({
     useMemo(() => {
       const mapa = new Map();
 
-      variantes.forEach(
+      variantes.filter(v=>v.products?.active && Number(v.stock)>0).forEach(
         (variante) => {
           const productId =
             variante.product_id;
@@ -312,7 +293,7 @@ export default function CambioVentaModal({
       return variantes
         .filter(
           (v) =>
-            String(v.product_id) ===
+            v.products?.active && Number(v.stock)>0 && String(v.product_id) ===
             String(productoReemplazo)
         )
         .sort(
@@ -413,37 +394,18 @@ export default function CambioVentaModal({
   // DIFERENCIA DE PRECIO
   // ============================================================
 
-  const diferencia =
-    useMemo(() => {
-
-      const precioDevuelto =
-        Number(
-          varianteDevuelta?.price || 0
-        );
-
-      const precioReemplazo =
-        Number(
-          varianteReemplazo?.price || 0
-        );
-
-      return (
-        precioReemplazo *
-          Number(
-            cantidadReemplazo || 0
-          ) -
-        precioDevuelto *
-          Number(
-            cantidadDevuelta || 0
-          )
-      );
-
-    }, [
-      varianteDevuelta,
-      varianteReemplazo,
-      cantidadDevuelta,
-      cantidadReemplazo,
-    ]);
-
+  const diferencia=useMemo(()=>{
+    if(!devolver || !reemplazo) return 0;
+    let remaining=Number(cantidadDevuelta),credit=0;
+    for(const item of venta?.items||[]){
+      if(String(item.variant_id??item.product_variant_id??item.variantId)!==String(devolver))continue;
+      const take=Math.min(remaining,Number(item.qty));
+      credit+=take*Number(item.price);
+      remaining-=take;
+      if(remaining<=0)break;
+    }
+    return Number(varianteReemplazo?.price||0)*Number(cantidadReemplazo)-credit;
+  },[venta,devolver,reemplazo,cantidadDevuelta,cantidadReemplazo,varianteReemplazo]);
 
   // ============================================================
   // FORMATO PRECIO
@@ -563,6 +525,7 @@ export default function CambioVentaModal({
   const confirmarCambio =
     async () => {
 
+      if(inFlight.current) return;
       if (!venta?.id) {
 
         alert(
@@ -627,7 +590,7 @@ export default function CambioVentaModal({
 
 
       if (
-        Number(cantidadDevuelta) <= 0 ||
+        !Number.isInteger(Number(cantidadDevuelta)) || !Number.isInteger(Number(cantidadReemplazo)) || Number(cantidadDevuelta) <= 0 ||
         Number(cantidadReemplazo) <= 0
       ) {
 
@@ -819,7 +782,7 @@ export default function CambioVentaModal({
       ) {
 
         mensaje +=
-          `Saldo a favor del cliente: $${formatoPrecio(
+          `Diferencia a favor (sin reembolso automático): $${formatoPrecio(
             Math.abs(
               diferencia
             )
@@ -852,58 +815,21 @@ export default function CambioVentaModal({
       }
 
 
+      inFlight.current=true;
       setCargando(true);
 
 
       try {
 
-        const {
-          data,
-          error,
-        } =
-          await supabase.rpc(
-            "registrar_cambio_venta",
-            {
-              p_order_id:
-                Number(
-                  venta.id
-                ),
-
-              p_return_variant_id:
-                Number(
-                  devolver
-                ),
-
-              p_return_qty:
-                Number(
-                  cantidadDevuelta
-                ),
-
-              p_replacement_variant_id:
-                Number(
-                  reemplazo
-                ),
-
-              p_replacement_qty:
-                Number(
-                  cantidadReemplazo
-                ),
-
-              p_observation:
-                observacion.trim() ||
-                null,
-
-              p_created_by:
-                "Panel administrativo",
-
-              // NUEVOS PARÁMETROS
-              p_payment_method:
-                paymentMethod,
-
-              p_payment_status:
-                paymentStatus,
-            }
-          );
+        const payload={
+          p_order_id:Number(venta.id),p_return_variant_id:Number(devolver),p_return_qty:Number(cantidadDevuelta),
+          p_replacement_variant_id:Number(reemplazo),p_replacement_qty:Number(cantidadReemplazo),
+          p_observation:observacion.trim()||null,p_payment_method:paymentMethod,p_payment_status:paymentStatus,
+          p_expected_items:venta.items,p_expected_difference:diferencia
+        };
+        const fingerprint=JSON.stringify(payload);
+        if(!request.current||request.current.fingerprint!==fingerprint) request.current={fingerprint,id:crypto.randomUUID()};
+        const {data,error}=await supabase.rpc("bpl_register_exchange",{...payload,p_request_id:request.current.id});
 
 
         if (error) {
@@ -960,6 +886,7 @@ export default function CambioVentaModal({
 
       } finally {
 
+        inFlight.current=false;
         setCargando(
           false
         );
@@ -1325,14 +1252,6 @@ export default function CambioVentaModal({
                             {
                               variante.size ||
                               "Sin talla"
-                            }
-
-                            {" — $"}
-
-                            {
-                              formatoPrecio(
-                                variante.price
-                              )
                             }
 
                             {" — Comprado: "}
@@ -1837,7 +1756,7 @@ export default function CambioVentaModal({
                     diferencia > 0
                       ? "Cliente debe pagar la diferencia"
                       : diferencia < 0
-                      ? "Cliente queda con saldo a favor"
+                      ? "Diferencia a favor registrada; sin reembolso automático"
                       : "Sin diferencia de precio"
                   }
 

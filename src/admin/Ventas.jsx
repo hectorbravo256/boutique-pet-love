@@ -86,7 +86,7 @@ export default function Ventas() {
         const pending=changes.filter(e=>e.payment_status==="pending" && Number(e.additional_payment)>0);
         const paid=changes.filter(e=>e.payment_status==="paid").reduce((a,e)=>a+Number(e.additional_payment||0),0);
         const change=pending[0]||changes[0];
-        return {...o,items:Array.isArray(o.items)?o.items:[],total:Number(o.total||0),total_cobrado:Number(o.total||0)+paid,adicional_cambio:changes.reduce((a,e)=>a+Number(e.additional_payment||0),0),cambio_id:change?.id||null,estado_pago_cambio:pending.length?"pending":paid>0?"paid":"not_required",medio_pago_cambio:change?.payment_method||null,fecha_cambio:change?.created_at||null,estado:String(o.estado||"pendiente").toLowerCase()};
+        return {...o,items:Array.isArray(o.items)?o.items:[],total:Number(o.total||0),total_cobrado:Number(o.total||0)+paid,cobro_pendiente:pending[0]?.additional_payment||0,pendiente_total:pending.reduce((a,e)=>a+Number(e.additional_payment||0),0),cambios:changes,adicional_cambio:changes.reduce((a,e)=>a+Number(e.additional_payment||0),0),cambio_id:change?.id||null,estado_pago_cambio:pending.length?"pending":paid>0?"paid":"not_required",medio_pago_cambio:change?.payment_method||null,fecha_cambio:change?.created_at||null,estado:String(o.estado||"pendiente").toLowerCase()};
       }));
       setOrdersError("");
     } catch (err) {
@@ -266,13 +266,14 @@ const formatearFechaHora = (valor) => {
           data,
           error
         } = await supabase.rpc(
-          "marcar_pago_cambio",
+          "bpl_record_exchange_payment",
           {
             p_exchange_id:
               pagoCambio.cambio_id,
 
             p_payment_method:
-              medioPagoCambio
+              medioPagoCambio,
+            p_expected_amount:Number(pagoCambio.cobro_pendiente)
           }
         );
 
@@ -1961,6 +1962,7 @@ await cargarPedidos();
                           </div>
 
 
+                          {cambioPendiente && <div className="mt-2 text-sm">Pendiente total: ${Number(o.pendiente_total||0).toLocaleString("es-CL")}</div>}
                           {
                             cambioPendiente && (
 
@@ -1984,7 +1986,7 @@ await cargarPedidos();
                                         text-slate-300
                                         mb-2
                                       ">
-                                        Medio de pago
+                                        Registrar cobro de ${Number(pagoCambio?.cobro_pendiente||0).toLocaleString("es-CL")} — Medio de pago
                                       </label>
 
 
@@ -2115,7 +2117,6 @@ await cargarPedidos();
                                     <button
                                       type="button"
 
-                                      disabled
                                       onClick={() => {
                                         setPagoCambio(o);
                                         setMedioPagoCambio("");
@@ -2134,7 +2135,7 @@ await cargarPedidos();
                                         transition-all
                                       "
                                     >
-                                      💳 Registrar pago (pendiente de validación)
+                                      💳 Registrar pago
                                     </button>
 
                                   )
@@ -2221,9 +2222,10 @@ await cargarPedidos();
                     }
 
 
+                    {o.cambios?.filter(c=>Number(c.price_difference)<0).map(c=><p key={c.id} className="mt-3 text-xs text-slate-300">Diferencia a favor: ${Math.abs(Number(c.price_difference)).toLocaleString("es-CL")} (sin reembolso automático)</p>)}
                     <button
-                      disabled
-                      title="Cambios en revisión de seguridad TEST"
+                      disabled={o.estado_pago!=="pagado" || cambioPendiente || ["anulado","cancelado","rechazado"].includes(o.estado)}
+                      title={cambioPendiente?"Registra primero el cobro pendiente":"Gestionar cambio"}
                       onClick={() =>
                         setVentaCambio(o)
                       }
@@ -2244,7 +2246,7 @@ await cargarPedidos();
                         duration-300
                       "
                     >
-                      ↔️ Gestionar cambio (pendiente de validación)
+                      ↔️ Gestionar cambio
                     </button>
 
 
