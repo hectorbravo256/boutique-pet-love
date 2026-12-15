@@ -2040,6 +2040,8 @@ await cargarPedidos();
                                         <option value="Crédito">
                                           Crédito
                                         </option>
+                                        <option value="Mercado Pago">Mercado Pago</option>
+                                        <option value="Otro">Otro</option>
 
                                       </select>
 
@@ -2190,7 +2192,7 @@ await cargarPedidos();
                         "pendiente"
                       ) ===
                       "pendiente"
-                      && (
+                      && ["rrss","online"].includes(o.tipo_venta) && o.estado_pago==="pagado" && !cambioPendiente && (
 
                         <button
                           onClick={() =>
