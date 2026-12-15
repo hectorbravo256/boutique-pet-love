@@ -1,7 +1,5 @@
 import { useRef, useState } from "react";
-import { supabase } from "../../supabaseClient";
-import InventoryService from "../shared/services/InventoryService";
-import AdminCard from "../components/AdminCard";
+import PurchaseService from "./services/purchaseService";
 import usePurchase from "./hooks/usePurchase";
 
 import PurchaseLayout from "./layout/PurchaseLayout";
@@ -44,6 +42,8 @@ const {
     loadVariantSummary,
 
     savePurchase,
+    saving,
+    loadError,
     resetPurchase
 
 } = usePurchase();
@@ -63,7 +63,7 @@ const procesarEscaneoCompra = async (codigoIngresado) => {
         .trim()
         .toUpperCase();
 
-    if (!codigo || escaneoEnProceso.current) return;
+    if (!codigo || escaneoEnProceso.current || saving) return;
 
     escaneoEnProceso.current = true;
     setEscaneando(true);
@@ -72,14 +72,7 @@ const procesarEscaneoCompra = async (codigoIngresado) => {
 
     try {
         // Buscar la variante por código de barras o SKU.
-        const { data: coincidencias, error: errorBusqueda } =
-            await supabase
-                .from("product_variants")
-                .select("id, product_id, size, barcode, sku")
-                .or(`barcode.eq.${codigo},sku.eq.${codigo}`)
-                .limit(2);
-
-        if (errorBusqueda) throw errorBusqueda;
+        const coincidencias = await PurchaseService.lookupBarcode(codigo);
 
         if (!coincidencias?.length) {
             setErrorEscaner(`Código no encontrado: ${codigo}`);
@@ -117,7 +110,7 @@ const procesarEscaneoCompra = async (codigoIngresado) => {
 if (!existente) {
     try {
         const resumen =
-            await InventoryService.getVariantSummary(variante.id);
+            await PurchaseService.getVariantSummary(variante.id);
 
         costo = Number(resumen?.last_cost || 0);
     } catch (error) {
@@ -202,6 +195,7 @@ return (
 
         header={
 
+            <fieldset disabled={saving} className="min-w-0">
             <PurchaseHeader
 
                 supplier={supplier}
@@ -219,6 +213,7 @@ return (
                 setObservations={setObservations}
 
             />
+            </fieldset>
 
         }
 
@@ -227,14 +222,15 @@ summary={
         details={details}
         documentType={documentType}
         savePurchase={savePurchase}
+        saving={saving || escaneando || openProductModal}
         resetPurchase={resetPurchase}
     />
 }
 
         table={
             <>
-
-
+            {loadError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{loadError}</p>}
+            <fieldset disabled={saving} className="min-w-0">
 <PurchaseItemsTable
     details={details}
     setDetails={setDetails}
@@ -246,6 +242,7 @@ summary={
     mensajeEscaner={mensajeEscaner}
     escaneando={escaneando}
 />
+            </fieldset>
             
     <PurchaseProductModal
 
@@ -265,9 +262,7 @@ summary={
 
     addProduct={() => {
 
-        addProduct();
-
-        setOpenProductModal(false);
+        if (addProduct()) setOpenProductModal(false);
 
     }}
             variantSummary={variantSummary}

@@ -3,11 +3,12 @@ import { useState } from "react";
 export default function SupplierForm({
     initialValues,
     onSubmit,
-    onCancel
+    onCancel,
+    saving
 }) {
 
     const [form, setForm] = useState(
-        initialValues ?? {
+        initialValues ? Object.fromEntries(["name","rut","contact_name","phone","email","active"].map(key => [key, initialValues[key] ?? (key === "active" ? true : "")])) : {
 
             name: "",
 
@@ -46,7 +47,7 @@ export default function SupplierForm({
 
         e.preventDefault();
 
-        onSubmit(form);
+        if (!saving) onSubmit({ ...form, name: form.name.trim() });
 
     }
 
@@ -93,9 +94,11 @@ export default function SupplierForm({
                 onChange={handleChange}
             />
 
-            <button type="submit">
+            <label className="block"><input type="checkbox" checked={form.active ?? true} onChange={e => setForm(prev => ({ ...prev, active: e.target.checked }))} /> Activo</label>
+            <button type="button" onClick={onCancel} disabled={saving}>Cancelar</button>
+            <button type="submit" disabled={saving}>
 
-                Guardar
+                {saving ? "Guardando..." : "Guardar"}
 
             </button>
 

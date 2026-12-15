@@ -140,6 +140,8 @@ export default function PurchaseHistory() {
 
     useEffect(() => {
         loadPurchases();
+        window.addEventListener("purchase:created", loadPurchases);
+        return () => window.removeEventListener("purchase:created", loadPurchases);
     }, []);
 
     // -------------------------------------------------

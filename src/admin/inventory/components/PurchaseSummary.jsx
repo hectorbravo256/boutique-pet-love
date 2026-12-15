@@ -2,6 +2,7 @@ export default function PurchaseSummary({
     details,
     documentType,
     savePurchase,
+    saving = false,
     resetPurchase
 }) {
 
@@ -183,7 +184,7 @@ return (
 <button
     type="button"
     onClick={savePurchase}
-    disabled={compraConCostosPendientes}
+    disabled={saving || compraConCostosPendientes || !details.length}
     className={`
         w-full rounded-xl px-5 py-3.5
         text-base font-bold text-white transition
@@ -194,7 +195,7 @@ return (
         }
     `}
 >
-    {compraConCostosPendientes
+    {saving ? "Registrando compra..." : compraConCostosPendientes
         ? `Faltan ${productosSinCosto.length} costo(s)`
         : "Registrar compra"}
 </button>
@@ -203,6 +204,7 @@ return (
                         <button
                             type="button"
                             onClick={handleResetPurchase}
+                            disabled={saving}
                             className="
                                 mt-3
                                 w-full

@@ -186,12 +186,13 @@ export default function PurchaseProductSelector({
                                 </label>
 
                                 <ProductVariantSelector
-                                    variants={variants}
+                                    variants={variants.filter(v => String(v.product_id) === String(detail.product_id))}
                                     selected={detail.variant_id}
                                     onSelect={async (variant) => {
                                         setDetail({
                                             ...detail,
-                                            variant_id: variant.id
+                                            variant_id: variant.id,
+                                            unit_cost: 0
                                         });
 
                                         await loadVariantSummary(variant.id);

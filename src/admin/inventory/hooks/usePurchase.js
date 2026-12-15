@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { supabase } from "../../../supabaseClient";
+import { useEffect, useRef, useState } from "react";
 import PurchaseService from "../services/purchaseService";
 import InventoryService from "@/admin/shared/services/InventoryService";
 import { getActiveSuppliers } from "../suppliers/supplierService";
@@ -13,6 +12,11 @@ export default function usePurchase() {
     const [supplier, setSupplier] = useState("");
     const [suppliers, setSuppliers] = useState([]);
     const [variantSummary, setVariantSummary] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
+    const variantRequest = useRef(0);
+    const summaryRequest = useRef(0);
+    const [loadError, setLoadError] = useState("");
 
     const [documentType, setDocumentType] =
         useState("factura_afecta");
@@ -59,9 +63,9 @@ export default function usePurchase() {
 
     useEffect(() => {
 
-        loadProducts();
-
-        loadSuppliers();
+        Promise.all([loadProducts(), loadSuppliers()]).catch(error => {
+            setLoadError(error.message || "No fue posible cargar datos de compra.");
+        });
 
     }, []);
 
@@ -83,26 +87,16 @@ export default function usePurchase() {
     //----------------------------------------
 
     async function loadVariants(productId) {
-
-        const data =
-            await InventoryService.getVariants(productId);
-
-        data.sort((a, b) => {
-
-            const sizeA = parseInt(
-                a.size.replace(/\D/g, "")
-            );
-
-            const sizeB = parseInt(
-                b.size.replace(/\D/g, "")
-            );
-
-            return sizeA - sizeB;
-
-        });
-
-        setVariants(data);
-
+        const request = ++variantRequest.current;
+        ++summaryRequest.current;
+        setVariants([]);
+        setVariantSummary(null);
+        try {
+            const data = await PurchaseService.getVariants(productId);
+            if (request === variantRequest.current) { setVariants(data); setLoadError(""); }
+        } catch (error) {
+            if (request === variantRequest.current) setLoadError(error.message || "No fue posible cargar tallas.");
+        }
     }
 
     //----------------------------------------
@@ -115,11 +109,12 @@ export default function usePurchase() {
         // Producto
         //----------------------------------------
 
+        if (savingRef.current) return false;
         if (!detail.product_id) {
 
             alert("Selecciona un producto.");
 
-            return;
+            return false;
 
         }
 
@@ -131,7 +126,7 @@ export default function usePurchase() {
 
             alert("Selecciona una talla.");
 
-            return;
+            return false;
 
         }
 
@@ -140,13 +135,13 @@ export default function usePurchase() {
         //----------------------------------------
 
         if (
-            !Number.isFinite(Number(detail.quantity)) ||
+            !Number.isInteger(Number(detail.quantity)) ||
             Number(detail.quantity) <= 0
         ) {
 
             alert("La cantidad debe ser mayor a 0.");
 
-            return;
+            return false;
 
         }
 
@@ -163,7 +158,7 @@ export default function usePurchase() {
                 "El costo unitario debe ser mayor a $0."
             );
 
-            return;
+            return false;
 
         }
 
@@ -189,7 +184,7 @@ export default function usePurchase() {
                 "No se encontró el producto seleccionado."
             );
 
-            return;
+            return false;
 
         }
 
@@ -199,7 +194,7 @@ export default function usePurchase() {
                 "No se encontró la talla seleccionada."
             );
 
-            return;
+            return false;
 
         }
 
@@ -255,7 +250,7 @@ export default function usePurchase() {
                 "Esta talla ya fue agregada."
             );
 
-            return;
+            return false;
 
         }
 
@@ -286,6 +281,7 @@ export default function usePurchase() {
         });
 
         setVariants([]);
+        return true;
 
     }
 
@@ -404,7 +400,7 @@ export default function usePurchase() {
             //------------------------------------
 
             if (
-                !Number.isFinite(Number(item.quantity)) ||
+                !Number.isInteger(Number(item.quantity)) ||
                 Number(item.quantity) <= 0
             ) {
 
@@ -448,116 +444,22 @@ export default function usePurchase() {
     //----------------------------------------
 
     async function savePurchase() {
-
-        console.log("🚀 Guardando compra...");
-
-        //----------------------------------------
-        // VALIDAR ANTES DE GUARDAR
-        //----------------------------------------
-
-        const isValid =
-            validatePurchase();
-
-        if (!isValid) {
-
-            return;
-
-        }
-
-        //----------------------------------------
-
-        console.log("Proveedor:", supplier);
-
-        console.log(
-            "Tipo documento:",
-            documentType
-        );
-
-        console.log(
-            "N° documento:",
-            invoiceNumber
-        );
-
-        console.log(
-            "Detalles:",
-            details
-        );
-
-        //----------------------------------------
-
+        if (savingRef.current || !validatePurchase()) return;
+        savingRef.current = true;
+        setSaving(true);
         try {
-
-const purchaseId = await PurchaseService.savePurchase({
-
-    supplier,
-
-    documentType,
-
-    invoiceNumber,
-
-    observations,
-
-    details
-
-});
-
-console.log("✅ Compra registrada:", purchaseId);
-
-// ----------------------------------------
-// LIMPIAR FORMULARIO
-// ----------------------------------------
-
-setSupplier("");
-
-setDocumentType("factura_afecta");
-
-setInvoiceNumber("");
-
-setObservations("");
-
-setDetails([]);
-
-setVariants([]);
-
-setVariantSummary(null);
-
-setDetail({
-
-    product_id: "",
-
-    variant_id: "",
-
-    quantity: 1,
-
-    unit_cost: 0
-
-});
-
-// ----------------------------------------
-// AVISAR AL HISTORIAL
-// ----------------------------------------
-
-window.dispatchEvent(
-    new CustomEvent("purchase:created")
-);
-
-alert(
-    "Compra registrada correctamente"
-);
-
+            await PurchaseService.savePurchase({ supplier, documentType, invoiceNumber, observations, details });
+            resetPurchase(true);
+            window.dispatchEvent(new CustomEvent("purchase:created"));
+            alert("Compra registrada correctamente");
+        } catch (error) {
+            alert(error.code === "23505"
+                ? "Este documento ya fue registrado para el proveedor. No se incrementó el stock."
+                : error.message || "No fue posible registrar la compra.");
+        } finally {
+            savingRef.current = false;
+            setSaving(false);
         }
-
-        catch (error) {
-
-            console.error(error);
-
-            alert(
-                error.message ||
-                "No fue posible registrar la compra."
-            );
-
-        }
-
     }
 
     //----------------------------------------
@@ -578,39 +480,30 @@ alert(
     //----------------------------------------
 
     async function loadVariantSummary(variantId) {
-
-        if (!variantId) {
-
-            setVariantSummary(null);
-
-            return;
-
+        const request = ++summaryRequest.current;
+        setVariantSummary(null);
+        if (!variantId) return;
+        try {
+            const data = await PurchaseService.getVariantSummary(variantId);
+            if (request !== summaryRequest.current) return;
+            setVariantSummary(data);
+            setDetail(prev => String(prev.variant_id) === String(variantId)
+                ? { ...prev, unit_cost: Number(prev.unit_cost) > 0 ? prev.unit_cost : Number(data?.last_cost || 0) }
+                : prev);
+            setLoadError("");
+        } catch (error) {
+            if (request === summaryRequest.current) setLoadError(error.message || "No fue posible consultar el costo.");
         }
-
-        const data =
-            await InventoryService.getVariantSummary(
-                variantId
-            );
-
-        setVariantSummary(data);
-
-        setDetail(prev => ({
-
-            ...prev,
-
-            unit_cost: data?.last_cost
-                ? Number(data.last_cost)
-                : prev.unit_cost
-
-        }));
-
     }
 
 //----------------------------------------
 // Limpiar formulario de compra
 //----------------------------------------
 
-function resetPurchase() {
+function resetPurchase(force = false) {
+    if (savingRef.current && !force) return;
+    ++variantRequest.current;
+    ++summaryRequest.current;
 
     setSupplier("");
 
@@ -673,6 +566,8 @@ function resetPurchase() {
         loadVariantSummary,
 
         savePurchase,
+        saving,
+        loadError,
 
         resetPurchase
 

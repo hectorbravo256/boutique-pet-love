@@ -9,16 +9,16 @@ export default function useSuppliers() {
     const [suppliers, setSuppliers] = useState([]);
 
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
     async function loadSuppliers() {
 
         setLoading(true);
 
-        const data = await getSuppliers();
-
-        setSuppliers(data);
-
-        setLoading(false);
+        setError("");
+        try { setSuppliers(await getSuppliers()); }
+        catch (err) { setError(err.message || "No fue posible cargar proveedores."); }
+        finally { setLoading(false); }
 
     }
 
@@ -33,6 +33,7 @@ export default function useSuppliers() {
         suppliers,
 
         loading,
+        error,
 
         reload: loadSuppliers
 

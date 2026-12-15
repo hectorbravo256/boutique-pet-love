@@ -8,17 +8,20 @@ import SupplierModal from "./SupplierModal";
 import useSuppliers from "./useSuppliers";
 import DataTable from "../../shared/ui/DataTable";
 
-import { createSupplier } from "./supplierService";
+import { createSupplier, updateSupplier } from "./supplierService";
 
 export default function SuppliersPage() {
 
     const [open, setOpen] = useState(false);
+    const [editing, setEditing] = useState(null);
+    const [saving, setSaving] = useState(false);
 
 const {
 
     suppliers,
 
     loading,
+    error,
 
     reload
 
@@ -66,9 +69,11 @@ const {
 
 async function handleSave(values) {
 
+    if (saving) return;
+    setSaving(true);
     try {
-
-        await createSupplier(values);
+        if (editing) await updateSupplier(editing.id, values);
+        else await createSupplier(values);
 
         await reload();
 
@@ -78,9 +83,9 @@ async function handleSave(values) {
 
         console.error(error);
 
-        alert("Error al guardar el proveedor");
+        alert(error.code === "23505" ? "Ya existe un proveedor activo con ese nombre." : (error.message || "Error al guardar el proveedor"));
 
-    }
+    } finally { setSaving(false); }
 
 }
 
@@ -104,12 +109,13 @@ async function handleSave(values) {
                 title="Proveedores"
                 subtitle="Administración de proveedores."
                 actions={
-                    <Button onClick={() => setOpen(true)}>
+                    <Button onClick={() => { setEditing(null); setOpen(true); }}>
                         Nuevo proveedor
                     </Button>
                 }
             />
 
+            {error && <p role="alert" className="text-red-700">{error}</p>}
             <DataTable
 
     columns={columns}
@@ -117,6 +123,7 @@ async function handleSave(values) {
     data={suppliers}
 
     loading={loading}
+    actions={row => <button type="button" onClick={() => { setEditing(row); setOpen(true); }}>Editar</button>}
 
     emptyMessage="No existen proveedores."
 
@@ -127,6 +134,8 @@ async function handleSave(values) {
                 open={open}
                 onClose={() => setOpen(false)}
                 onSave={handleSave}
+                initialValues={editing}
+                saving={saving}
             />
 
         </div>
