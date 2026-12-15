@@ -28,8 +28,7 @@ const InventoryService = {
 
                 .from("products")
 
-                .select("*", {
-
+                .select("id", {
                     count: "exact",
 
                     head: true
@@ -42,8 +41,7 @@ const InventoryService = {
 
                 .from("product_variants")
 
-                .select("*", {
-
+                .select("id", {
                     count: "exact",
 
                     head: true
@@ -213,10 +211,7 @@ async getMovements({
 
         const { data, error } = await ApiClient.db
 
-            .from("product_variants")
-
-            .select("*")
-
+            .rpc("bpl_inventory_variants")
             .eq("product_id", productId);
 
         if (error) throw error;
@@ -275,13 +270,7 @@ async getMovements({
 
         const { data, error } = await ApiClient.db
 
-            .from("vw_variant_summary")
-
-            .select("*")
-
-            .eq("variant_id", variantId)
-
-            .single();
+            .rpc("bpl_purchase_variant_summary", { p_variant_id: variantId });
 
         if (error) throw error;
 

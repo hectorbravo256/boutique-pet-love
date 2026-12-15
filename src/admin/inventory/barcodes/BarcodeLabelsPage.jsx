@@ -20,11 +20,32 @@ export default function BarcodeLabelsPage() {
     let mounted = true;
     (async () => {
       setLoading(true);
-      const { data, error: err } = await supabase.from('products').select('id,name,category,active,product_variants(id,size,price,stock,sku,barcode)').order('name');
-      if (!mounted) return;
-      if (err) setError(err.message);
-      else setProducts(data || []);
-      setLoading(false);
+      try {
+        const readAll = async (query) => {
+          const rows = [];
+          for (let offset = 0; ; offset += 1000) {
+            const { data, error } = await query().range(offset, offset + 999);
+            if (error) throw error;
+            rows.push(...(data || []));
+            if (!data || data.length < 1000) return rows;
+          }
+        };
+        const [catalog, variants] = await Promise.all([
+          readAll(() => supabase.from('products').select('id,name,category,active').order('name').order('id')),
+          readAll(() => supabase.rpc('bpl_inventory_variants').select('id,product_id,size,price,stock,sku,barcode').order('id'))
+        ]);
+        const byProduct = new Map();
+        for (const variant of variants) {
+          const key = String(variant.product_id);
+          if (!byProduct.has(key)) byProduct.set(key, []);
+          byProduct.get(key).push(variant);
+        }
+        if (mounted) setProducts(catalog.map(p => ({ ...p, product_variants: byProduct.get(String(p.id)) || [] })));
+      } catch (err) {
+        if (mounted) setError(err.message || 'No fue posible cargar etiquetas.');
+      } finally {
+        if (mounted) setLoading(false);
+      }
     })();
     return () => { mounted = false; };
   }, []);

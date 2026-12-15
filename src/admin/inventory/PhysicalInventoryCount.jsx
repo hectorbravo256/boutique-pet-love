@@ -207,18 +207,14 @@ const loadSession = async id => {
     setMessage("Guardando conteo...");
     // Cola serial: evita que dos escaneos del mismo producto se sobrescriban en la BD.
     pendingRef.current = pendingRef.current.catch(() => {}).then(async () => {
-      const { data, error: e } = await supabase.from("physical_count_items")
-        .update({ counted_stock: qty, counted_at: new Date().toISOString() })
-        .eq("session_id", s.id).eq("variant_id", id).select("variant_id");
+      const prior = previous.find(x => String(x.variant_id) === String(id));
+      const { data: updated, error: e } = await supabase.rpc("bpl_save_physical_count", {
+        p_session_id: s.id, p_variant_id: id, p_quantity: qty,
+        p_expected: prior?.counted_stock ?? null
+      });
       if (e) throw e;
-      if (!data?.length) throw new Error("No se guardó el conteo. Revisa permisos o estado de la sesión.");
-      if (s.status === "draft") {
-        const { data: updated, error: se } = await supabase.from("physical_count_sessions")
-          .update({ status: "in_progress", updated_at: new Date().toISOString() })
-          .eq("id", s.id).eq("status", "draft").select("*").maybeSingle();
-        if (se) throw se;
-        if (updated) { sessionRef.current = updated; setSession(updated); }
-      }
+      if (!updated) throw new Error("No se guardó el conteo.");
+      sessionRef.current = updated; setSession(updated);
       setMessage("✓ Conteo guardado en Supabase");
     }).catch(async e => {
       notifyError(e);
@@ -226,7 +222,7 @@ const loadSession = async id => {
       try { await loadSession(s.id); } catch (loadError) { notifyError(loadError); }
       throw e;
     });
-    try { await pendingRef.current; } catch { /* Error mostrado arriba */ }
+    try { await pendingRef.current; return true; } catch { return false; }
   };
 
   const scan = async e => {
@@ -242,7 +238,7 @@ const loadSession = async id => {
       const id = String(Number(match[1]));
       const row = itemsRef.current.find(x => String(x.variant_id) === id);
       if (!row) throw new Error(`Código no incluido en esta sesión: ${value}`);
-      await saveCount(id, Number(row.counted_stock ?? 0) + 1);
+      if (!(await saveCount(id, Number(row.counted_stock ?? 0) + 1))) return;
       setCode("");
       setSearch(""); setOnly("all");
     } catch (e) { notifyError(e); }
@@ -323,10 +319,8 @@ const applyAdjustments = async () => {
     if (!window.confirm("¿Cerrar la sesión? No se podrá editar después. Esto NO modifica el stock real.")) return;
     setBusy(true);
     try {
-      await pendingRef.current.catch(() => {});
-      const { data, error: e } = await supabase.from("physical_count_sessions")
-        .update({ status: "closed", closed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-        .eq("id", session.id).in("status", ["draft", "in_progress"]).select("*").single();
+      await pendingRef.current;
+      const { data, error: e } = await supabase.rpc("bpl_close_physical_count", { p_session_id: session.id });
       if (e) throw e;
       sessionRef.current = data; setSession(data); await loadSessions();
       setMessage("Sesión cerrada. No se modificó el stock de productos.");

@@ -22,7 +22,7 @@ const downloadCsv = (name, columns, rows) => {
 async function allRows(table, columns, configure = q => q) {
   const output = [];
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await configure(supabase.from(table).select(columns)).range(offset, offset + 999);
+    const { data, error } = await configure((table === 'product_variants' ? supabase.rpc('bpl_inventory_variants').select(columns).order('id') : supabase.from(table).select(columns))).range(offset, offset + 999);
     if (error) throw error;
     output.push(...(data || []));
     if (!data || data.length < 1000) break;

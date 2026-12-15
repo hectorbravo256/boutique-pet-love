@@ -141,10 +141,7 @@ const procesarEscaneoInventario = async (codigoIngresado) => {
 
     try {
         const { data: coincidencias, error } = await supabase
-            .from("product_variants")
-            .select("id, product_id, size, barcode, sku")
-            .or(`barcode.eq.${codigo},sku.eq.${codigo}`)
-            .limit(2);
+            .rpc("bpl_purchase_lookup_code", { p_code: codigo });
 
         if (error) throw error;
 
