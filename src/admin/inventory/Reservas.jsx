@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { supabase } from "../../supabaseClient";
 import AdminCard from "../components/AdminCard";
@@ -39,6 +39,8 @@ function formatMoney(value) {
 }
 
 export default function Reservas() {
+  const createLock=useRef(false),paymentLock=useRef(false),convertLock=useRef(false);
+  const createRequest=useRef(null),paymentRequest=useRef(null);
   const [cliente, setCliente] = useState(emptyCliente);
 
   const [productos, setProductos] = useState([]);
@@ -247,14 +249,14 @@ export default function Reservas() {
   setError("");
   setMensaje("");
 
-  if (!reservaSeleccionada) return;
+  if (!reservaSeleccionada || paymentLock.current) return;
 
   const monto = Number(montoNuevoAbono);
   const saldo = Number(
     reservaSeleccionada.saldo_pendiente || 0
   );
 
-  if (!Number.isFinite(monto) || monto <= 0) {
+  if (!Number.isInteger(monto) || monto <= 0) {
     setError("Ingresa un monto de abono mayor que $0.");
     return;
   }
@@ -274,7 +276,7 @@ export default function Reservas() {
   }
 
   if (
-    ["convertida", "cancelada"].includes(
+    ["convertida", "cancelada", "vencida"].includes(
       reservaSeleccionada.estado
     )
   ) {
@@ -284,22 +286,14 @@ export default function Reservas() {
     return;
   }
 
+  paymentLock.current=true;
   setGuardandoAbono(true);
 
   try {
-    const { data, error: rpcError } =
-      await supabase.rpc(
-        "registrar_abono_reserva",
-        {
-          p_reservation_id: reservaSeleccionada.id,
-          p_monto: monto,
-          p_medio_pago: medioPagoNuevoAbono,
-          p_observacion:
-            observacionNuevoAbono.trim() || null,
-          p_created_by:
-            reservaSeleccionada.vendedor || null,
-        }
-      );
+    const payload={p_reservation_id:reservaSeleccionada.id,p_monto:monto,p_medio_pago:medioPagoNuevoAbono,p_observacion:observacionNuevoAbono.trim()||null,p_expected_balance:saldo};
+    const fingerprint=JSON.stringify(payload);
+    if(!paymentRequest.current||paymentRequest.current.fingerprint!==fingerprint)paymentRequest.current={fingerprint,id:crypto.randomUUID()};
+    const {data,error:rpcError}=await supabase.rpc("bpl_record_reservation_payment",{...payload,p_request_id:paymentRequest.current.id});
 
     if (rpcError) {
       console.error(
@@ -317,6 +311,7 @@ export default function Reservas() {
       ? data[0]
       : data;
 
+    paymentRequest.current=null;
     setMontoNuevoAbono("");
     setMedioPagoNuevoAbono("");
     setObservacionNuevoAbono("");
@@ -349,6 +344,7 @@ export default function Reservas() {
         "Ocurrió un error al registrar el abono."
     );
   } finally {
+    paymentLock.current=false;
     setGuardandoAbono(false);
   }
 }
@@ -358,7 +354,7 @@ async function convertirReserva() {
   setMensaje("");
   setMensajeConversion("");
 
-  if (!reservaSeleccionada) return;
+  if (!reservaSeleccionada || convertLock.current) return;
 
   const saldo = Number(
     reservaSeleccionada.saldo_pendiente || 0
@@ -389,12 +385,13 @@ async function convertirReserva() {
 
   if (!confirmar) return;
 
+  convertLock.current=true;
   setConvirtiendoReserva(true);
 
   try {
     const { data, error: rpcError } =
       await supabase.rpc(
-        "convertir_reserva_a_venta",
+        "bpl_convert_reservation",
         {
           p_reservation_id:
             reservaSeleccionada.id,
@@ -437,6 +434,7 @@ async function convertirReserva() {
         "Ocurrió un error al convertir la reserva."
     );
   } finally {
+    convertLock.current=false;
     setConvirtiendoReserva(false);
   }
 }
@@ -651,7 +649,7 @@ function limpiarFormularioAbono() {
       return "El envío pagado debe utilizar PAKET.";
     }
 
-    if (totalAbonado < 0) {
+    if (!Number.isInteger(totalAbonado) || totalAbonado < 0) {
       return "El abono no puede ser negativo.";
     }
 
@@ -668,6 +666,7 @@ function limpiarFormularioAbono() {
 
   async function crearReserva(event) {
     event.preventDefault();
+    if(createLock.current)return;
 
     setError("");
     setMensaje("");
@@ -679,12 +678,11 @@ function limpiarFormularioAbono() {
       return;
     }
 
+    createLock.current=true;
     setGuardando(true);
 
     try {
-      const { data, error: rpcError } = await supabase.rpc(
-        "crear_reserva",
-        {
+      const payload={
           p_nombre: cliente.nombre.trim(),
           p_rut: cliente.rut.trim() || null,
           p_correo: cliente.correo.trim() || null,
@@ -703,8 +701,11 @@ function limpiarFormularioAbono() {
             totalAbonado > 0 ? medioPagoAbono : null,
           p_vendedor: vendedor.trim() || null,
           p_observacion: observacion.trim() || null,
-        }
-      );
+          p_expected_total:total
+        };
+      const fingerprint=JSON.stringify(payload);
+      if(!createRequest.current||createRequest.current.fingerprint!==fingerprint)createRequest.current={fingerprint,id:crypto.randomUUID()};
+      const {data,error:rpcError}=await supabase.rpc("bpl_create_reservation",{...payload,p_request_id:createRequest.current.id});
 
       if (rpcError) {
         console.error("Error crear_reserva:", rpcError);
@@ -725,8 +726,10 @@ function limpiarFormularioAbono() {
         )}.`
       );
 
+      createRequest.current=null;
       limpiarFormulario();
       await cargarProductos();
+      await cargarReservas();
     } catch (err) {
       console.error(err);
       setError(
@@ -734,6 +737,7 @@ function limpiarFormularioAbono() {
           "Ocurrió un error al crear la reserva."
       );
     } finally {
+      createLock.current=false;
       setGuardando(false);
     }
   }
