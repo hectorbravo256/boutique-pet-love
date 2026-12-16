@@ -1,0 +1,3 @@
+# TEST stage 2.6 — repairs
+
+Admin-only reads remain in place; direct writes and legacy RPCs remain blocked. New invoker wrappers call guarded private functions. Send and return are atomic, lock stock in variant order, validate quantities and parent/variant membership, retain line observations, verify expected pending counts, and log request ID, authenticated actor and result. Repeated request IDs with identical payloads are no-ops. Partial/full returns supported; no costs or sales are created. Rollback tests passed before and after install; fixture stock was restored. Only TEST.

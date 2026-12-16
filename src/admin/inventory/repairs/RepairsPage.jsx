@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../../supabaseClient";
 import { formatearFechaHoraChile } from "../../utils/fechaChile";
 
@@ -31,6 +31,17 @@ const crearLineaVacia = () => ({
 });
 
 export default function RepairsPage() {
+  const sendLock = useRef(false);
+  const returnLock = useRef(false);
+  const sendRequest = useRef(null);
+  const returnRequest = useRef(null);
+  function requestId(ref, payload) {
+    const fingerprint = JSON.stringify(payload);
+    if (ref.current?.fingerprint !== fingerprint) {
+      ref.current = { fingerprint, id: crypto.randomUUID() };
+    }
+    return ref.current.id;
+  }
   const [products, setProducts] = useState([]);
   const [repairs, setRepairs] = useState([]);
 
@@ -84,8 +95,7 @@ export default function RepairsPage() {
               product_id,
               size,
               price,
-              stock,
-              min_stock
+              stock
             )
           `)
           .eq("active", true)
@@ -439,21 +449,9 @@ const selectedProductVariants = useMemo(() => {
     setError("");
   }
 
-  async function obtenerUsuarioActual() {
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (userError) {
-      throw userError;
-    }
-
-    return user;
-  }
-
   async function registrarReparacion(e) {
     e.preventDefault();
+    if (sendLock.current) return;
 
     setError("");
     setSuccess("");
@@ -510,11 +508,10 @@ const selectedProductVariants = useMemo(() => {
       }
     }
 
+    sendLock.current = true;
     setSaving(true);
 
     try {
-      const user =
-        await obtenerUsuarioActual();
 
       const payloadItems = items.map((item) => {
         const variant =
@@ -538,22 +535,15 @@ const selectedProductVariants = useMemo(() => {
         };
       });
 
-      const { data, error: rpcError } =
-        await supabase.rpc(
-          "registrar_reparacion",
-          {
-            p_supplier:
-              supplier.trim() || null,
-            p_reason: reason.trim(),
-            p_observation:
-              observation.trim() || null,
-            p_items: payloadItems,
-            p_created_by:
-              user?.email ||
-              user?.id ||
-              "usuario",
-          }
-        );
+      const payload = {
+        p_supplier: supplier.trim() || null,
+        p_reason: reason.trim(),
+        p_observation: observation.trim() || null,
+        p_items: payloadItems,
+      };
+      const { data, error: rpcError } = await supabase.rpc("bpl_send_repair", {
+        ...payload, p_request_id: requestId(sendRequest, payload),
+      });
 
       if (rpcError) {
         throw rpcError;
@@ -568,6 +558,7 @@ const selectedProductVariants = useMemo(() => {
         "La reparación fue registrada correctamente. El stock fue descontado."
       );
 
+      sendRequest.current = null;
       limpiarFormulario();
 
       await cargarDatos();
@@ -579,6 +570,7 @@ const selectedProductVariants = useMemo(() => {
           "No fue posible registrar la reparación."
       );
     } finally {
+      sendLock.current = false;
       setSaving(false);
     }
   }
@@ -671,7 +663,7 @@ const selectedProductVariants = useMemo(() => {
   }
 
   async function registrarReingreso() {
-    if (!selectedRepair) return;
+    if (!selectedRepair || returnLock.current) return;
 
     setError("");
     setSuccess("");
@@ -710,39 +702,28 @@ const selectedProductVariants = useMemo(() => {
       }
     }
 
+    returnLock.current = true;
     setSavingReturn(true);
 
     try {
-      const user =
-        await obtenerUsuarioActual();
 
       const payloadItems =
         validItems.map((item) => ({
           item_id: Number(item.id),
+          expected_pending: Number(item.quantity_pending),
           quantity: Number(
             item.quantity_to_return
           ),
         }));
 
-      const {
-        data,
-        error: rpcError,
-      } =
-        await supabase.rpc(
-          "registrar_reingreso_reparacion",
-          {
-            p_repair_id:
-              selectedRepair.id,
-            p_items: payloadItems,
-            p_created_by:
-              user?.email ||
-              user?.id ||
-              "usuario",
-            p_observation:
-              returnObservation.trim() ||
-              null,
-          }
-        );
+      const payload = {
+        p_repair_id: selectedRepair.id,
+        p_items: payloadItems,
+        p_observation: returnObservation.trim() || null,
+      };
+      const { data, error: rpcError } = await supabase.rpc("bpl_return_repair", {
+        ...payload, p_request_id: requestId(returnRequest, payload),
+      });
 
       if (rpcError) {
         throw rpcError;
@@ -753,7 +734,10 @@ const selectedProductVariants = useMemo(() => {
         data
       );
 
-      cerrarReingreso();
+      returnRequest.current = null;
+      setSelectedRepair(null);
+      setReturnItems([]);
+      setReturnObservation("");
 
       setSuccess(
         "El reingreso fue registrado correctamente. El stock fue actualizado."
@@ -768,6 +752,7 @@ const selectedProductVariants = useMemo(() => {
           "No fue posible registrar el reingreso."
       );
     } finally {
+      returnLock.current = false;
       setSavingReturn(false);
     }
   }
